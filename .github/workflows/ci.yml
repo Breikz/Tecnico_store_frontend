@@ -24,6 +24,3 @@ jobs:
       - run: npm audit --audit-level=high
       - name: Build release bundle
         run: npm run build
-        env:
-          VITE_API_URL: https://tecfast-api-5n76.onrender.com
-          VITE_GOOGLE_CLIENT_ID: 925921163479-s4j855g8ql34pbt3dnqd663r5gfuvnnf.apps.googleusercontent.com
