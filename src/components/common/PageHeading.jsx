@@ -1,7 +1,7 @@
 import React from 'react'
 
 function PageHeading({ eyebrow, title, description, icon }) {
-  return <div className="page-heading">
+  return <div className="page-heading flex items-start gap-[15px]">
     <div className="heading-icon">{icon}</div>
     <div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>
   </div>

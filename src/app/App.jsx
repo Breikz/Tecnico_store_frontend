@@ -11,7 +11,6 @@ const roleNames = { admin: 'Administrador', staff: 'Técnico', client: 'Cliente'
 
 const API_STARTUP_WINDOW_MS = 90_000
 const API_RETRY_DELAY_MS = 4_000
-
 function ApiStartupScreen({ timedOut, onRetry }) {
   return <main className="api-startup-shell" aria-live="polite">
     <section className="api-startup-card">
@@ -37,7 +36,7 @@ export default function App() {
   const [retryNumber, setRetryNumber] = useState(0)
   const [token, setToken] = useState(() => sessionStorage.getItem('tecfast_client_session') || '')
   const [account, setAccount] = useState(null)
-  const [loginMode, setLoginMode] = useState(null)
+  const [loginMode, setLoginMode] = useState(() => window.location.hash.startsWith('#recuperar=') ? 'forgot' : null)
   const [pendingClaim, setPendingClaim] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem('tecfast_pending_claim') || 'null') } catch { return null }
   })
@@ -59,6 +58,11 @@ export default function App() {
     setAccount(session.user)
     setPage(rolePage(session.user.role))
     setLoginMode(null)
+  }, [])
+
+  useEffect(() => {
+    if (window.location.hash.startsWith('#recuperar='))
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
   }, [])
 
   useEffect(() => {
@@ -164,7 +168,7 @@ export default function App() {
     }} />
   }
 
-  return <div className="app-shell theme-dark">
+  return <div className="app-shell theme-dark min-h-screen flex flex-col">
     <header className="topbar">
       <a className="brand" href="#inicio" onClick={event => { event.preventDefault(); setPage(rolePage(account?.role)) }}>
         <img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" />
@@ -183,13 +187,13 @@ export default function App() {
         <i />{apiOnline === true ? 'Servicio conectado' : apiOnline === false ? 'API desconectada' : 'Conectando…'}
       </span>
     </header>
-    <main className="main-content">
+    <main className="main-content mx-auto flex-1 w-[94vw] min-[621px]:w-[min(1280px,92vw)]">
       {page === 'client' && (!account || account.role === 'client') && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
       {page === 'my-appointments' && account?.role === 'client' && <MyAppointments token={token} refreshKey={claimStatus} />}
       {page === 'staff' && account?.role === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
       {page === 'admin' && account?.role === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}
     </main>
-    <footer className="footer"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>{account?.role === 'admin' || account?.role === 'staff' ? 'Gestión del taller TecFast' : 'Precios sujetos a diagnóstico del técnico'}</span></footer>
+    <footer className="footer flex items-center justify-between"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>{account?.role === 'admin' || account?.role === 'staff' ? 'Gestión del taller TecFast' : 'Precios sujetos a diagnóstico del técnico'}</span></footer>
     {loginMode && <AccountDialog initialMode={loginMode} onClose={() => setLoginMode(null)} onLogin={handleLogin} />}
   </div>
 }

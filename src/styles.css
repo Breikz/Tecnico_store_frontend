@@ -1,9 +1,15 @@
-@import './styles/base.css';
-@import './styles/chat.css';
-@import './styles/dashboards.css';
-@import './styles/admin.css';
-@import './styles/responsive.css';
-@import './styles/theme.css';
-@import './styles/auth.css';
-@import './styles/users.css';
-@import './styles/workspaces.css';
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+/* Keep the existing form and typography defaults while components move to Tailwind. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import './styles/base.css' layer(base);
+@import './styles/chat.css' layer(components);
+@import './styles/dashboards.css' layer(components);
+@import './styles/admin.css' layer(components);
+@import './styles/responsive.css' layer(components);
+@import './styles/theme.css' layer(components);
+@import './styles/auth.css' layer(components);
+@import './styles/users.css' layer(components);
+@import './styles/workspaces.css' layer(components);
+@import 'tailwindcss/utilities.css' layer(utilities);
