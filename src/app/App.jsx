@@ -7,6 +7,7 @@ import MyAppointments from '../features/chat/MyAppointments.jsx'
 import AccountDialog from '../components/auth/AccountDialog.jsx'
 
 const rolePage = role => role === 'admin' ? 'admin' : role === 'staff' ? 'staff' : 'client'
+const roleNames = { admin: 'Administrador', staff: 'Técnico', client: 'Cliente' }
 
 const API_STARTUP_WINDOW_MS = 90_000
 const API_RETRY_DELAY_MS = 4_000
@@ -69,8 +70,10 @@ export default function App() {
   }, [account?.id])
 
   useEffect(() => {
-    if ((page === 'admin' && account?.role !== 'admin') ||
-        (page === 'staff' && account?.role !== 'staff')) setPage(rolePage(account?.role))
+    const allowedPages = account?.role === 'admin' ? ['admin']
+      : account?.role === 'staff' ? ['staff']
+        : account?.role === 'client' ? ['client', 'my-appointments'] : ['client']
+    if (!allowedPages.includes(page)) setPage(rolePage(account?.role))
   }, [account?.role, page])
 
   const handleUserChanged = useCallback(user => {
@@ -78,7 +81,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!account || !token || !pendingClaim || claimInFlight.current) return
+    if (account?.role !== 'client' || !token || !pendingClaim || claimInFlight.current) return
     claimInFlight.current = true
     let active = true
     async function linkAppointment() {
@@ -100,7 +103,7 @@ export default function App() {
     }
     linkAppointment()
     return () => { active = false }
-  }, [account?.id, token, pendingClaim?.appointmentId, pendingClaim?.claimToken])
+  }, [account?.id, account?.role, token, pendingClaim?.appointmentId, pendingClaim?.claimToken])
 
   async function signOut() {
     try { await api('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }) } catch { /* Clear local session even when offline. */ }
@@ -163,30 +166,30 @@ export default function App() {
 
   return <div className="app-shell theme-dark">
     <header className="topbar">
-      <a className="brand" href="#inicio" onClick={event => { event.preventDefault(); setPage('client') }}>
+      <a className="brand" href="#inicio" onClick={event => { event.preventDefault(); setPage(rolePage(account?.role)) }}>
         <img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" />
       </a>
       <nav className="main-nav" aria-label="Navegación principal">
-        {[{ id: 'client', label: 'Cotizar reparación', icon: '✳' },
-          ...(account?.role === 'staff' ? [{ id: 'staff', label: 'Técnico', icon: '⌁' }] : []),
-          ...(account?.role === 'admin' ? [{ id: 'admin', label: 'Administración', icon: '▦' }] : []),
-          ...(account ? [{ id: 'my-appointments', label: 'Mis citas', icon: '▤' }] : [])].map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
+        {(account?.role === 'admin' ? [{ id: 'admin', label: 'Panel del taller', icon: '▦' }]
+          : account?.role === 'staff' ? [{ id: 'staff', label: 'Área técnica', icon: '⌁' }]
+            : [{ id: 'client', label: 'Cotizar reparación', icon: '✳' },
+              ...(account?.role === 'client' ? [{ id: 'my-appointments', label: 'Mis citas', icon: '▤' }] : [])]).map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
           <span className="nav-icon">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="account-actions">{account ? <><span className="account-name">{account.name}</span><button className="button button-quiet" type="button" onClick={signOut}>Salir</button></> :
+      <div className="account-actions">{account ? <><span className="account-identity"><strong className="account-name">{account.name}</strong><small>{roleNames[account.role] || 'Cuenta'}</small></span><button className="button button-quiet" type="button" onClick={signOut}>Salir</button></> :
         <button className="button button-quiet" type="button" onClick={() => setLoginMode('login')}>Iniciar sesión</button>}</div>
       <span className={`api-status ${apiOnline === true ? 'online' : apiOnline === false ? 'offline' : ''}`}>
         <i />{apiOnline === true ? 'Servicio conectado' : apiOnline === false ? 'API desconectada' : 'Conectando…'}
       </span>
     </header>
     <main className="main-content">
-      {page === 'client' && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
-      {page === 'my-appointments' && account && <MyAppointments token={token} refreshKey={claimStatus} />}
+      {page === 'client' && (!account || account.role === 'client') && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
+      {page === 'my-appointments' && account?.role === 'client' && <MyAppointments token={token} refreshKey={claimStatus} />}
       {page === 'staff' && account?.role === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
       {page === 'admin' && account?.role === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}
     </main>
-    <footer className="footer"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>Precios sujetos a diagnóstico del técnico</span></footer>
+    <footer className="footer"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>{account?.role === 'admin' || account?.role === 'staff' ? 'Gestión del taller TecFast' : 'Precios sujetos a diagnóstico del técnico'}</span></footer>
     {loginMode && <AccountDialog initialMode={loginMode} onClose={() => setLoginMode(null)} onLogin={handleLogin} />}
   </div>
 }
