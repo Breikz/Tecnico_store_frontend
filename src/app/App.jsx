@@ -5,6 +5,7 @@ import TechnicianView from '../features/technician/TechnicianView.jsx'
 import AdminView from '../features/admin/AdminView.jsx'
 import MyAppointments from '../features/chat/MyAppointments.jsx'
 import AccountDialog from '../components/auth/AccountDialog.jsx'
+import { useFeedback } from '../components/common/FeedbackPopup.jsx'
 
 const rolePage = role => role === 'admin' ? 'admin' : role === 'staff' ? 'staff' : 'client'
 const roleNames = { admin: 'Administrador', staff: 'Técnico', client: 'Cliente' }
@@ -30,6 +31,7 @@ function ApiStartupScreen({ timedOut, onRetry }) {
 }
 
 export default function App() {
+  const feedback = useFeedback()
   const [page, setPage] = useState('client')
   const [apiOnline, setApiOnline] = useState(null)
   const [startupTimedOut, setStartupTimedOut] = useState(false)
@@ -94,9 +96,15 @@ export default function App() {
           method: 'POST', headers: { Authorization: `Bearer ${token}` },
           body: JSON.stringify({ appointment_id: pendingClaim.appointmentId, claim_token: pendingClaim.claimToken }),
         })
-        if (active) setClaimStatus('Tu cita quedó vinculada a tu cuenta. Ya puedes seguir su estado en Mis citas.')
+        if (active) {
+          setClaimStatus('Tu cita quedó vinculada a tu cuenta. Ya puedes seguir su estado en Mis citas.')
+          feedback.success('Tu cita quedó vinculada a tu cuenta. Ya puedes seguir su estado en Mis citas.', { actionLabel: 'Ver mis citas', onAction: () => setPage('my-appointments') })
+        }
       } catch {
-        if (active) setClaimStatus('Tu cuenta está lista, pero no se pudo vincular la cita. Conserva el número de solicitud y contacta al taller.')
+        if (active) {
+          setClaimStatus('Tu cuenta está lista, pero no se pudo vincular la cita. Conserva el número de solicitud y contacta al taller.')
+          feedback.error('Tu cuenta está lista, pero no se pudo vincular la cita. Conserva el número de solicitud y contacta al taller.')
+        }
       } finally {
         if (active) {
           sessionStorage.removeItem('tecfast_pending_claim')
@@ -107,7 +115,7 @@ export default function App() {
     }
     linkAppointment()
     return () => { active = false }
-  }, [account?.id, account?.role, token, pendingClaim?.appointmentId, pendingClaim?.claimToken])
+  }, [account?.id, account?.role, token, pendingClaim?.appointmentId, pendingClaim?.claimToken, feedback])
 
   async function signOut() {
     try { await api('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }) } catch { /* Clear local session even when offline. */ }
@@ -188,7 +196,7 @@ export default function App() {
       </span>
     </header>
     <main className="main-content mx-auto flex-1 w-[94vw] min-[621px]:w-[min(1280px,92vw)]">
-      {page === 'client' && (!account || account.role === 'client') && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
+      {page === 'client' && (!account || account.role === 'client') && <ClientView account={account} token={token} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
       {page === 'my-appointments' && account?.role === 'client' && <MyAppointments token={token} refreshKey={claimStatus} />}
       {page === 'staff' && account?.role === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
       {page === 'admin' && account?.role === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}

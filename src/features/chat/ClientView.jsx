@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api.js'
 import PageHeading from '../../components/common/PageHeading.jsx'
+import { useFeedback } from '../../components/common/FeedbackPopup.jsx'
 
 const welcomeMessage = '¡Hola! Cuéntame qué le ocurre a tu celular. Si sabes la marca y el modelo, inclúyelos para consultar un precio referencial de mercado. Si gustas, puedes iniciar sesión para seguir las citas que solicites con tu cuenta.'
 
-function ClientView({ account, token, pendingClaim, onSignIn, onGuestBooking, claimStatus, onClearClaimStatus, onShowAppointments }) {
+function ClientView({ account, token, onSignIn, onGuestBooking, onClearClaimStatus, onShowAppointments }) {
+  const feedback = useFeedback()
   const [messages, setMessages] = useState([{ role: 'assistant', content: welcomeMessage }])
   const [caseMessages, setCaseMessages] = useState([])
   const [draft, setDraft] = useState('')
@@ -73,6 +75,7 @@ function ClientView({ account, token, pendingClaim, onSignIn, onGuestBooking, cl
       if (!account && appointment.claim_token) onGuestBooking({ appointmentId: appointment.id, claimToken: appointment.claim_token })
       const confirmation = `Registré tu solicitud de cita #${appointment.id} para el ${new Date(appointment.scheduled_at).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })}. Quedará pendiente hasta que el técnico confirme el horario.`
       setBookingDone(confirmation); setMessages(current => [...current, { role: 'assistant', content: confirmation }]); setBooking(false)
+      feedback.success(confirmation, account ? { actionLabel: 'Ver mis citas', onAction: onShowAppointments } : {})
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
@@ -99,9 +102,7 @@ function ClientView({ account, token, pendingClaim, onSignIn, onGuestBooking, cl
         <div className="form-grid grid grid-cols-1 gap-[13px] min-[621px]:grid-cols-2"><label>Nombre<input required minLength="2" maxLength="120" value={name} onChange={e => setName(e.target.value)} placeholder="Tu nombre" /></label><label>Celular<input required minLength="7" maxLength="30" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Tu número de celular" /></label>{!account && <label>Correo para recibir avisos<input required type="email" maxLength="320" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="tu@correo.com" /></label>}<label>Fecha preferida<input required type="date" min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })} value={date} onChange={e => setDate(e.target.value)} /></label><label>Hora preferida<input required type="time" value={time} onChange={e => setTime(e.target.value)} /></label></div>
         <button disabled={busy} className="button button-primary" type="submit">{busy ? 'Enviando…' : 'Enviar solicitud'}</button>
       </form>}
-      {bookingDone && <div className="success-banner">✓ {bookingDone}{account && !pendingClaim && <button className="button button-quiet" type="button" onClick={onShowAppointments}>Ver mis citas</button>}</div>}
       {bookingDone && !account && <div className="post-booking-account"><div><strong>¿Quieres registrarte?</strong><p>Crea una cuenta para estar pendiente de los cambios de esta cita. La vincularemos al terminar el registro.</p></div><div className="post-booking-actions"><button className="button button-primary" type="button" onClick={() => onSignIn('register')}>Crear cuenta</button><button className="button button-quiet" type="button" onClick={() => onSignIn('login')}>Ya tengo cuenta</button></div></div>}
-      {claimStatus && <div className={claimStatus.startsWith('Tu cita quedó') ? 'success-banner' : 'error-banner'}>{claimStatus}{account && claimStatus.startsWith('Tu cita quedó') && <button className="button button-quiet" type="button" onClick={onShowAppointments}>Ver mis citas</button>}</div>}
       {error && <div className="error-banner">{error}</div>}
       <form className="composer" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} disabled={busy || booking} maxLength="2000" placeholder={booking ? 'Completa el formulario para continuar…' : 'Escribe qué le sucede a tu celular…'} /><button type="submit" aria-label="Enviar" disabled={!draft.trim() || busy || booking}>↑</button></form>
       <p className="privacy-note">No envíes contraseñas, códigos de desbloqueo ni información privada.</p>

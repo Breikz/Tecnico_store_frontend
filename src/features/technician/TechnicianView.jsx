@@ -7,11 +7,13 @@ import Empty from '../../components/common/EmptyState.jsx'
 import Loading from '../../components/common/LoadingState.jsx'
 import { showDate } from '../../utils/appointment.js'
 import RoleAccessDenied from '../../components/auth/RoleAccessDenied.jsx'
+import { useFeedback } from '../../components/common/FeedbackPopup.jsx'
 
 const money = amount => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(amount) || 0)
 const previewShare = price => Math.round(Math.round(Number(price || 0) * 100) * 30 / 100) / 100
 
 function StaffView({ account, accountToken, onAccountLogout }) {
+  const feedback = useFeedback()
   const accountAccess = account?.role === 'staff' && Boolean(accountToken)
   const token = accountAccess ? accountToken : ''
   const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token])
@@ -20,7 +22,6 @@ function StaffView({ account, accountToken, onAccountLogout }) {
   const [loading, setLoading] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [closing, setClosing] = useState(null)
   const [closingMode, setClosingMode] = useState('service')
   const [finalPrice, setFinalPrice] = useState('')
@@ -47,12 +48,12 @@ function StaffView({ account, accountToken, onAccountLogout }) {
   }, [token, refresh])
 
   async function act(id, path, method, body, message, nextSection) {
-    setBusyId(id); setError(''); setNotice('')
+    setBusyId(id); setError('')
     try {
       await api(`/api/staff/appointments/${id}${path}`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) })
       await refresh()
       if (nextSection) setSection(nextSection)
-      setNotice(message)
+      feedback.success(message)
     } catch (err) {
       await refresh()
       setError(err.message)
@@ -64,7 +65,7 @@ function StaffView({ account, accountToken, onAccountLogout }) {
   async function completeService(event) {
     event.preventDefault()
     if (!closing) return
-    setBusyId(closing.id); setError(''); setNotice('')
+    setBusyId(closing.id); setError('')
     try {
       await api(`/api/staff/appointments/${closing.id}/${closingMode === 'service' ? 'complete' : 'close-without-service'}`, {
         method: 'POST', headers,
@@ -74,7 +75,7 @@ function StaffView({ account, accountToken, onAccountLogout }) {
       })
       setClosing(null); setFinalPrice(''); setServiceDetail('')
       await refresh()
-      setNotice(closingMode === 'service'
+      feedback.success(closingMode === 'service'
         ? 'Servicio cerrado. El 30 % del precio final se registró como parte del técnico.'
         : 'Cita cerrada sin reparación. No genera ingreso ni comisión.')
     } catch (err) { setError(err.message) }
@@ -82,7 +83,7 @@ function StaffView({ account, accountToken, onAccountLogout }) {
   }
 
   function openServiceClose(appointment, mode = 'service') {
-    setClosing(appointment); setClosingMode(mode); setFinalPrice(''); setServiceDetail(''); setError(''); setNotice('')
+    setClosing(appointment); setClosingMode(mode); setFinalPrice(''); setServiceDetail(''); setError('')
   }
 
   if (!accountAccess) return <RoleAccessDenied role="staff" onLogout={onAccountLogout} />
@@ -106,7 +107,6 @@ function StaffView({ account, accountToken, onAccountLogout }) {
       ].map(([id, label, count]) => <button key={id} type="button" className={`workspace-tab ${section === id ? 'active' : ''}`} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}>{label}{count > 0 && <b>{count}</b>}</button>)}
     </nav>
     {error && <div className="error-banner" role="alert">{error}</div>}
-    {notice && <div className="success-banner" role="status">{notice}</div>}
 
     {section === 'available' && <section className="card decision-card">
       <div className="section-heading"><div><span className="eyebrow">COLA COMPARTIDA</span><h2>Solicitudes disponibles</h2><p>Cualquier técnico puede tomar una solicitud. Al tomarla, dejará de aparecer aquí para los demás.</p></div></div>
