@@ -1,0 +1,36 @@
+.account-identity { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+.account-identity .account-name { display: block; font-weight: 700; line-height: 1.2; }
+.account-identity small { color: var(--muted); font-size: 11px; }
+
+.workspace-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.workspace-tab { min-height: 43px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 9px 16px; border: 1px solid transparent; border-radius: 10px; color: var(--muted); background: transparent; font-size: 13px; font-weight: 700; }
+.workspace-tab:hover { color: var(--navy); background: rgba(145, 196, 232, .09); }
+.workspace-tab.active { color: #153651; background: #dceefb; }
+.workspace-tab span { font-size: 16px; line-height: 1; }
+.workspace-tab b { min-width: 20px; padding: 2px 5px; border-radius: 99px; color: #f2f6fb; background: #285777; font-size: 10px; text-align: center; }
+
+.workspace-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+.workspace-shortcut { position: relative; min-height: 145px; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 20px 42px 20px 21px; color: var(--navy); text-align: left; }
+.workspace-shortcut:hover { border-color: #6198bd; transform: translateY(-1px); }
+.workspace-shortcut span { color: var(--blue); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.workspace-shortcut strong { font: 700 17px Manrope, sans-serif; }
+.workspace-shortcut small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.workspace-shortcut i { position: absolute; right: 20px; top: 20px; color: var(--blue); font-size: 19px; font-style: normal; }
+.assignment-unassigned { color: var(--muted); font-style: italic; }
+.technician-workspace .decision-actions { flex-wrap: wrap; justify-content: flex-end; }
+.technician-workspace .decision-actions .button { white-space: nowrap; }
+
+.theme-dark .workspace-tabs { background: #151e2b; border-color: #2a3748; }
+.theme-dark .workspace-tab.active { color: #e9f5fd; background: #203c52; }
+.theme-dark .workspace-tab:hover { color: #e9f5fd; }
+.theme-dark .workspace-tab b { color: #d6edfc; background: #365c77; }
+
+@media (max-width: 800px) {
+  .workspace-shortcuts { grid-template-columns: 1fr; gap: 10px; }
+  .workspace-shortcut { min-height: 105px; }
+}
+@media (max-width: 620px) {
+  .workspace-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .workspace-tab { flex: 0 0 auto; padding: 9px 12px; font-size: 12px; }
+  .account-identity small { font-size: 10px; }
+}

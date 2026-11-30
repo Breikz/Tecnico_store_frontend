@@ -97,27 +97,6 @@
   padding: 0 12px;
 }
 
-.price-form-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
-}
-
-.price-form-heading h3 {
-  margin: 4px 0 0;
-  color: var(--navy);
-  font: 700 15px Manrope, sans-serif;
-}
-
-.price-form.is-editing {
-  padding: 16px;
-  border: 1px solid var(--blue);
-  border-radius: 12px;
-  background: rgba(137, 188, 225, .06);
-}
-
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -136,6 +115,24 @@
   background: var(--surface);
   box-shadow: 0 24px 70px rgba(0, 0, 0, .28);
 }
+
+.price-create-modal {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.price-create-modal .check-label {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 16px;
+  font-size: 12px;
+}
+
+.price-create-modal .check-label input { width: 16px; }
+.price-create-modal .modal-field-wide { grid-column: 1 / -1; }
+.price-duplicate-note { margin: 15px 0 0; color: #e3b871; font-size: 12px; line-height: 1.5; }
+.price-create-modal .error-banner, .price-editor-modal .error-banner { margin-top: 15px; }
 
 .price-modal-heading {
   display: flex;
@@ -230,13 +227,9 @@
   border-color: #78afd7;
 }
 
-.theme-dark .price-form.is-editing {
-  background: rgba(137, 188, 225, .08);
-}
-
 @media (max-width: 620px) {
   .price-toolbar,
-  .price-form-heading {
+  .price-catalog-heading {
     align-items: stretch;
     flex-direction: column;
   }

@@ -6,11 +6,8 @@ import AdminView from '../features/admin/AdminView.jsx'
 import MyAppointments from '../features/chat/MyAppointments.jsx'
 import AccountDialog from '../components/auth/AccountDialog.jsx'
 
-const tabs = [
-  { id: 'client', label: 'Cotizar reparación', icon: '✳' },
-  { id: 'staff', label: 'Técnico', icon: '⌁' },
-  { id: 'admin', label: 'Administración', icon: '▦' },
-]
+const rolePage = role => role === 'admin' ? 'admin' : role === 'staff' ? 'staff' : 'client'
+const roleNames = { admin: 'Administrador', staff: 'Técnico', client: 'Cliente' }
 
 const API_STARTUP_WINDOW_MS = 90_000
 const API_RETRY_DELAY_MS = 4_000
@@ -46,6 +43,7 @@ export default function App() {
   })
   const [claimStatus, setClaimStatus] = useState('')
   const claimInFlight = useRef(false)
+  const openedAccount = useRef(null)
 
   const handleGuestBooking = useCallback(claim => {
     sessionStorage.setItem('tecfast_pending_claim', JSON.stringify(claim))
@@ -54,14 +52,36 @@ export default function App() {
   }, [])
 
   const handleLogin = useCallback(session => {
+    sessionStorage.removeItem('tecfast_admin_token')
+    sessionStorage.removeItem('tecfast_staff_token')
     sessionStorage.setItem('tecfast_client_session', session.token)
     setToken(session.token)
     setAccount(session.user)
+    setPage(rolePage(session.user.role))
     setLoginMode(null)
   }, [])
 
   useEffect(() => {
-    if (!account || !token || !pendingClaim || claimInFlight.current) return
+    if (!account) { openedAccount.current = null; return }
+    if (openedAccount.current !== account.id) {
+      openedAccount.current = account.id
+      setPage(rolePage(account.role))
+    }
+  }, [account?.id])
+
+  useEffect(() => {
+    const allowedPages = account?.role === 'admin' ? ['admin']
+      : account?.role === 'staff' ? ['staff']
+        : account?.role === 'client' ? ['client', 'my-appointments'] : ['client']
+    if (!allowedPages.includes(page)) setPage(rolePage(account?.role))
+  }, [account?.role, page])
+
+  const handleUserChanged = useCallback(user => {
+    setAccount(current => current?.id === user.id ? { ...current, role: user.role } : current)
+  }, [])
+
+  useEffect(() => {
+    if (account?.role !== 'client' || !token || !pendingClaim || claimInFlight.current) return
     claimInFlight.current = true
     let active = true
     async function linkAppointment() {
@@ -83,11 +103,13 @@ export default function App() {
     }
     linkAppointment()
     return () => { active = false }
-  }, [account?.id, token, pendingClaim?.appointmentId, pendingClaim?.claimToken])
+  }, [account?.id, account?.role, token, pendingClaim?.appointmentId, pendingClaim?.claimToken])
 
   async function signOut() {
     try { await api('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }) } catch { /* Clear local session even when offline. */ }
     sessionStorage.removeItem('tecfast_client_session')
+    sessionStorage.removeItem('tecfast_admin_token')
+    sessionStorage.removeItem('tecfast_staff_token')
     setToken(''); setAccount(null); setPage('client'); setClaimStatus('')
   }
 
@@ -122,14 +144,16 @@ export default function App() {
   useEffect(() => {
     if (apiOnline !== true || !token) return
     let active = true
-    api('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+    const checkSession = () => api('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
       .then(user => { if (active) setAccount(user) })
-      .catch(() => {
-        if (!active) return
+      .catch(error => {
+        if (!active || !error.message.includes('(401)')) return
         sessionStorage.removeItem('tecfast_client_session')
         setToken(''); setAccount(null); setPage('client')
       })
-    return () => { active = false }
+    checkSession()
+    const timer = window.setInterval(checkSession, 30000)
+    return () => { active = false; window.clearInterval(timer) }
   }, [apiOnline, token])
 
   if (apiOnline !== true) {
@@ -142,27 +166,30 @@ export default function App() {
 
   return <div className="app-shell theme-dark">
     <header className="topbar">
-      <a className="brand" href="#inicio" onClick={event => { event.preventDefault(); setPage('client') }}>
+      <a className="brand" href="#inicio" onClick={event => { event.preventDefault(); setPage(rolePage(account?.role)) }}>
         <img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" />
       </a>
       <nav className="main-nav" aria-label="Navegación principal">
-        {[...tabs, ...(account ? [{ id: 'my-appointments', label: 'Mis citas', icon: '▤' }] : [])].map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
+        {(account?.role === 'admin' ? [{ id: 'admin', label: 'Panel del taller', icon: '▦' }]
+          : account?.role === 'staff' ? [{ id: 'staff', label: 'Área técnica', icon: '⌁' }]
+            : [{ id: 'client', label: 'Cotizar reparación', icon: '✳' },
+              ...(account?.role === 'client' ? [{ id: 'my-appointments', label: 'Mis citas', icon: '▤' }] : [])]).map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
           <span className="nav-icon">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="account-actions">{account ? <><span className="account-name">{account.name}</span><button className="button button-quiet" type="button" onClick={signOut}>Salir</button></> :
+      <div className="account-actions">{account ? <><span className="account-identity"><strong className="account-name">{account.name}</strong><small>{roleNames[account.role] || 'Cuenta'}</small></span><button className="button button-quiet" type="button" onClick={signOut}>Salir</button></> :
         <button className="button button-quiet" type="button" onClick={() => setLoginMode('login')}>Iniciar sesión</button>}</div>
       <span className={`api-status ${apiOnline === true ? 'online' : apiOnline === false ? 'offline' : ''}`}>
         <i />{apiOnline === true ? 'Servicio conectado' : apiOnline === false ? 'API desconectada' : 'Conectando…'}
       </span>
     </header>
     <main className="main-content">
-      {page === 'client' && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
-      {page === 'my-appointments' && account && <MyAppointments token={token} refreshKey={claimStatus} />}
-      {page === 'staff' && <TechnicianView />}
-      {page === 'admin' && <AdminView />}
+      {page === 'client' && (!account || account.role === 'client') && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
+      {page === 'my-appointments' && account?.role === 'client' && <MyAppointments token={token} refreshKey={claimStatus} />}
+      {page === 'staff' && account?.role === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
+      {page === 'admin' && account?.role === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}
     </main>
-    <footer className="footer"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>Precios sujetos a diagnóstico del técnico</span></footer>
+    <footer className="footer"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>{account?.role === 'admin' || account?.role === 'staff' ? 'Gestión del taller TecFast' : 'Precios sujetos a diagnóstico del técnico'}</span></footer>
     {loginMode && <AccountDialog initialMode={loginMode} onClose={() => setLoginMode(null)} onLogin={handleLogin} />}
   </div>
 }
