@@ -54,10 +54,16 @@ export default function App() {
   }, [])
 
   const handleLogin = useCallback(session => {
+    sessionStorage.removeItem('tecfast_admin_token')
+    sessionStorage.removeItem('tecfast_staff_token')
     sessionStorage.setItem('tecfast_client_session', session.token)
     setToken(session.token)
     setAccount(session.user)
     setLoginMode(null)
+  }, [])
+
+  const handleUserChanged = useCallback(user => {
+    setAccount(current => current?.id === user.id ? { ...current, role: user.role } : current)
   }, [])
 
   useEffect(() => {
@@ -88,6 +94,8 @@ export default function App() {
   async function signOut() {
     try { await api('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }) } catch { /* Clear local session even when offline. */ }
     sessionStorage.removeItem('tecfast_client_session')
+    sessionStorage.removeItem('tecfast_admin_token')
+    sessionStorage.removeItem('tecfast_staff_token')
     setToken(''); setAccount(null); setPage('client'); setClaimStatus('')
   }
 
@@ -122,14 +130,16 @@ export default function App() {
   useEffect(() => {
     if (apiOnline !== true || !token) return
     let active = true
-    api('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+    const checkSession = () => api('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
       .then(user => { if (active) setAccount(user) })
-      .catch(() => {
-        if (!active) return
+      .catch(error => {
+        if (!active || !error.message.includes('(401)')) return
         sessionStorage.removeItem('tecfast_client_session')
         setToken(''); setAccount(null); setPage('client')
       })
-    return () => { active = false }
+    checkSession()
+    const timer = window.setInterval(checkSession, 30000)
+    return () => { active = false; window.clearInterval(timer) }
   }, [apiOnline, token])
 
   if (apiOnline !== true) {
@@ -159,8 +169,8 @@ export default function App() {
     <main className="main-content">
       {page === 'client' && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
       {page === 'my-appointments' && account && <MyAppointments token={token} refreshKey={claimStatus} />}
-      {page === 'staff' && <TechnicianView />}
-      {page === 'admin' && <AdminView />}
+      {page === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
+      {page === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}
     </main>
     <footer className="footer"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>Precios sujetos a diagnóstico del técnico</span></footer>
     {loginMode && <AccountDialog initialMode={loginMode} onClose={() => setLoginMode(null)} onLogin={handleLogin} />}

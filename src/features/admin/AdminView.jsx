@@ -8,6 +8,8 @@ import Empty from '../../components/common/EmptyState.jsx'
 import Loading from '../../components/common/LoadingState.jsx'
 import useRoleToken from '../../components/auth/useRoleToken.js'
 import { showDate } from '../../utils/appointment.js'
+import UserManagement from './UserManagement.jsx'
+import RoleAccessDenied from '../../components/auth/RoleAccessDenied.jsx'
 
 const PRICE_PAGE_SIZE_OPTIONS = [10, 25, 50]
 
@@ -27,8 +29,11 @@ function CloseIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" /></svg>
 }
 
-function AdminView() {
-  const [token, setToken, logout] = useRoleToken('admin')
+function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
+  const [legacyToken, setLegacyToken, legacyLogout] = useRoleToken('admin')
+  const accountAccess = account?.role === 'admin' && Boolean(accountToken)
+  const token = account ? (accountAccess ? accountToken : '') : legacyToken
+  const logout = accountAccess ? onAccountLogout : legacyLogout
   const [appointments, setAppointments] = useState([])
   const [services, setServices] = useState([])
   const [models, setModels] = useState([])
@@ -52,7 +57,7 @@ function AdminView() {
   const [blockEnd, setBlockEnd] = useState('10:00')
   const [blockReason, setBlockReason] = useState('Horario no disponible')
   const [loading, setLoading] = useState(false)
-  const headers = useMemo(() => roleHeader('admin', token), [token])
+  const headers = useMemo(() => accountAccess ? { Authorization: `Bearer ${token}` } : roleHeader('admin', token), [accountAccess, token])
   const refresh = useCallback(async () => {
     if (!token) return
     try {
@@ -62,7 +67,7 @@ function AdminView() {
       ])
       setAppointments(a); setServices(s); setModels(m); setPrices(p); setBlocks(b); setError('')
       if (!repairCode && s.length) setRepairCode(s[0].code)
-    } catch (err) { setError(err.message); if (err.message.includes('401')) logout() }
+    } catch (err) { setError(err.message); if (err.message.includes('401') || err.message.includes('403')) logout() }
   }, [token, headers])
   useEffect(() => { if (token) { setLoading(true); refresh().finally(() => setLoading(false)); const timer = setInterval(refresh, 7000); return () => clearInterval(timer) } }, [token, refresh])
   const devices = useMemo(() => models.map(x => ({ brand: x.brand, model: x.model })).sort((a, b) => `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'es')), [models])
@@ -79,7 +84,8 @@ function AdminView() {
     const item = prices.find(p => p.brand.toLowerCase() === selectedBrand?.toLowerCase() && p.model.toLowerCase() === selectedModel?.toLowerCase() && p.repair_code === repairCode)
     setPriceValue(item ? String(item.price) : '')
   }, [priceDevice, repairCode, prices, newDevice])
-  if (!token) return <RoleLogin role="admin" onLogin={setToken} />
+  if (account && !accountAccess) return <RoleAccessDenied role="admin" onLogout={onAccountLogout} />
+  if (!token) return <RoleLogin role="admin" onLogin={setLegacyToken} />
 
   async function savePrice(e) {
     e.preventDefault(); setError(''); setNotice('')
@@ -130,6 +136,7 @@ function AdminView() {
         <form className="block-form" onSubmit={createBlock}><label>Fecha<input required type="date" min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })} value={blockDate} onChange={e => setBlockDate(e.target.value)} /></label><label>Desde<input required type="time" value={blockStart} onChange={e => setBlockStart(e.target.value)} /></label><label>Hasta<input required type="time" value={blockEnd} onChange={e => setBlockEnd(e.target.value)} /></label><label>Motivo<input maxLength="240" value={blockReason} onChange={e => setBlockReason(e.target.value)} /></label><button className="button button-primary">Bloquear horario</button></form>
         <div className="block-list">{blocks.length === 0 ? <Empty text="No hay horarios bloqueados." /> : blocks.map(block => <div className="block-row" key={block.id}><div><strong>{showDate(block.starts_at)} – {new Date(block.ends_at).toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' })}</strong><small>{block.reason}</small></div><button className="button button-danger" onClick={() => removeBlock(block.id)}>Desbloquear</button></div>)}</div>
       </section>
+      <UserManagement headers={headers} onUserChanged={onUserChanged} />
     </>}
     {viewingPrice && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setViewingPrice(null) }}><div className="price-modal" role="dialog" aria-modal="true" aria-labelledby="price-detail-title"><div className="price-modal-heading"><div><span className="eyebrow">DETALLE DEL PRECIO</span><h2 id="price-detail-title">{viewingPrice.brand} {viewingPrice.model}</h2></div><button type="button" className="icon-button" title="Cerrar detalle" aria-label="Cerrar detalle" onClick={() => setViewingPrice(null)}><CloseIcon /></button></div><dl className="price-detail-list"><div><dt>Reparación</dt><dd>{viewingPrice.repair_name}</dd></div><div><dt>Precio referencial</dt><dd className="price-detail-amount">S/ {Number(viewingPrice.price).toFixed(2)}</dd></div><div><dt>Origen / fecha</dt><dd>{viewingPrice.verified_on === 'SIMULADO' ? 'Precio de prueba' : viewingPrice.verified_on}</dd></div><div><dt>Moneda</dt><dd>{viewingPrice.currency || 'PEN'}</dd></div></dl><div className="price-modal-actions"><button type="button" className="button button-quiet" onClick={() => setViewingPrice(null)}>Cerrar</button><button type="button" className="button button-primary" onClick={() => editPrice(viewingPrice)}><PencilIcon /> Editar precio</button></div></div></div>}
     {editingPrice && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) cancelEdit() }}><div className="price-modal price-editor-modal" role="dialog" aria-modal="true" aria-labelledby="price-edit-title"><div className="price-modal-heading"><div><span className="eyebrow">EDITAR REGISTRO</span><h2 id="price-edit-title">Editar precio referencial</h2><p className="modal-subtitle">{editingPrice.brand} {editingPrice.model}</p></div><button type="button" className="icon-button" title="Cerrar editor" aria-label="Cerrar editor" onClick={cancelEdit}><CloseIcon /></button></div><form className="modal-form" onSubmit={savePrice}><div className="modal-form-grid"><label>Marca<input value={brand} readOnly /></label><label>Modelo<input value={model} readOnly /></label><label>Reparación<input value={editingPrice.repair_name} readOnly /></label><label>Precio referencial (S/)<input required type="number" min="0" max="99999999.99" step="0.01" value={priceValue} onChange={e => setPriceValue(e.target.value)} /></label></div><div className="price-modal-actions"><button type="button" className="button button-quiet" onClick={cancelEdit}>Cancelar</button><button className="button button-primary"><PencilIcon /> Guardar cambios</button></div></form></div></div>}

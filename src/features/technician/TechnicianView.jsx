@@ -8,25 +8,31 @@ import Empty from '../../components/common/EmptyState.jsx'
 import Loading from '../../components/common/LoadingState.jsx'
 import useRoleToken from '../../components/auth/useRoleToken.js'
 import { showDate } from '../../utils/appointment.js'
+import RoleAccessDenied from '../../components/auth/RoleAccessDenied.jsx'
 
-function StaffView() {
-  const [token, setToken, logout] = useRoleToken('staff')
+function StaffView({ account, accountToken, onAccountLogout }) {
+  const [legacyToken, setLegacyToken, legacyLogout] = useRoleToken('staff')
+  const accountAccess = ['staff', 'admin'].includes(account?.role) && Boolean(accountToken)
+  const token = account ? (accountAccess ? accountToken : '') : legacyToken
+  const logout = accountAccess ? onAccountLogout : legacyLogout
+  const headers = accountAccess ? { Authorization: `Bearer ${token}` } : roleHeader('staff', token)
   const [appointments, setAppointments] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const refresh = useCallback(async () => {
     if (!token) return
-    try { const data = await api('/api/staff/appointments', { headers: roleHeader('staff', token) }); setAppointments(data); setError('') }
-    catch (err) { setError(err.message); if (err.message.includes('401')) logout() }
-  }, [token])
+    try { const data = await api('/api/staff/appointments', { headers }); setAppointments(data); setError('') }
+    catch (err) { setError(err.message); if (err.message.includes('401') || err.message.includes('403')) logout() }
+  }, [token, accountAccess])
   useEffect(() => { if (token) { setLoading(true); refresh().finally(() => setLoading(false)); const timer = setInterval(refresh, 5000); return () => clearInterval(timer) } }, [token, refresh])
   async function decide(id, status) {
     setError(''); setNotice('')
-    try { await api(`/api/staff/appointments/${id}`, { method: 'PATCH', headers: roleHeader('staff', token), body: JSON.stringify({ status }) }); setNotice(status === 'confirmed' ? 'Disponibilidad confirmada.' : 'Solicitud marcada como no disponible.'); refresh() }
+    try { await api(`/api/staff/appointments/${id}`, { method: 'PATCH', headers, body: JSON.stringify({ status }) }); setNotice(status === 'confirmed' ? 'Disponibilidad confirmada.' : 'Solicitud marcada como no disponible.'); refresh() }
     catch (err) { setError(err.message) }
   }
-  if (!token) return <RoleLogin role="staff" onLogin={setToken} />
+  if (account && !accountAccess) return <RoleAccessDenied role="staff" onLogout={onAccountLogout} />
+  if (!token) return <RoleLogin role="staff" onLogin={setLegacyToken} />
   const pending = appointments.filter(a => a.status === 'requested')
   return <section className="dashboard-view">
     <div className="dashboard-heading"><PageHeading eyebrow="EQUIPO TECFAST" title="Disponibilidad del técnico" description="Confirma o rechaza las solicitudes de horario de los clientes." icon="⌁" /><button className="button button-quiet" onClick={logout}>Cerrar sesión</button></div>
