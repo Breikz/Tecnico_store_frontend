@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api, roleHeader } from '../../services/api.js'
-import RoleLogin from '../../components/auth/RoleLogin.jsx'
+import { api } from '../../services/api.js'
 import PageHeading from '../../components/common/PageHeading.jsx'
 import Metric from '../../components/common/MetricCard.jsx'
 import Status from '../../components/common/StatusBadge.jsx'
 import Empty from '../../components/common/EmptyState.jsx'
 import Loading from '../../components/common/LoadingState.jsx'
-import useRoleToken from '../../components/auth/useRoleToken.js'
 import { showDate } from '../../utils/appointment.js'
 import UserManagement from './UserManagement.jsx'
 import RoleAccessDenied from '../../components/auth/RoleAccessDenied.jsx'
@@ -30,10 +28,9 @@ function CloseIcon() {
 }
 
 function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
-  const [legacyToken, setLegacyToken, legacyLogout] = useRoleToken('admin')
   const accountAccess = account?.role === 'admin' && Boolean(accountToken)
-  const token = account ? (accountAccess ? accountToken : '') : legacyToken
-  const logout = accountAccess ? onAccountLogout : legacyLogout
+  const token = accountAccess ? accountToken : ''
+  const logout = onAccountLogout
   const [appointments, setAppointments] = useState([])
   const [services, setServices] = useState([])
   const [models, setModels] = useState([])
@@ -57,7 +54,7 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
   const [blockEnd, setBlockEnd] = useState('10:00')
   const [blockReason, setBlockReason] = useState('Horario no disponible')
   const [loading, setLoading] = useState(false)
-  const headers = useMemo(() => accountAccess ? { Authorization: `Bearer ${token}` } : roleHeader('admin', token), [accountAccess, token])
+  const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token])
   const refresh = useCallback(async () => {
     if (!token) return
     try {
@@ -84,8 +81,7 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
     const item = prices.find(p => p.brand.toLowerCase() === selectedBrand?.toLowerCase() && p.model.toLowerCase() === selectedModel?.toLowerCase() && p.repair_code === repairCode)
     setPriceValue(item ? String(item.price) : '')
   }, [priceDevice, repairCode, prices, newDevice])
-  if (account && !accountAccess) return <RoleAccessDenied role="admin" onLogout={onAccountLogout} />
-  if (!token) return <RoleLogin role="admin" onLogin={setLegacyToken} />
+  if (!accountAccess) return <RoleAccessDenied role="admin" onLogout={onAccountLogout} />
 
   async function savePrice(e) {
     e.preventDefault(); setError(''); setNotice('')

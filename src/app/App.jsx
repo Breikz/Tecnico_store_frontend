@@ -6,11 +6,7 @@ import AdminView from '../features/admin/AdminView.jsx'
 import MyAppointments from '../features/chat/MyAppointments.jsx'
 import AccountDialog from '../components/auth/AccountDialog.jsx'
 
-const tabs = [
-  { id: 'client', label: 'Cotizar reparación', icon: '✳' },
-  { id: 'staff', label: 'Técnico', icon: '⌁' },
-  { id: 'admin', label: 'Administración', icon: '▦' },
-]
+const rolePage = role => role === 'admin' ? 'admin' : role === 'staff' ? 'staff' : 'client'
 
 const API_STARTUP_WINDOW_MS = 90_000
 const API_RETRY_DELAY_MS = 4_000
@@ -46,6 +42,7 @@ export default function App() {
   })
   const [claimStatus, setClaimStatus] = useState('')
   const claimInFlight = useRef(false)
+  const openedAccount = useRef(null)
 
   const handleGuestBooking = useCallback(claim => {
     sessionStorage.setItem('tecfast_pending_claim', JSON.stringify(claim))
@@ -59,8 +56,22 @@ export default function App() {
     sessionStorage.setItem('tecfast_client_session', session.token)
     setToken(session.token)
     setAccount(session.user)
+    setPage(rolePage(session.user.role))
     setLoginMode(null)
   }, [])
+
+  useEffect(() => {
+    if (!account) { openedAccount.current = null; return }
+    if (openedAccount.current !== account.id) {
+      openedAccount.current = account.id
+      setPage(rolePage(account.role))
+    }
+  }, [account?.id])
+
+  useEffect(() => {
+    if ((page === 'admin' && account?.role !== 'admin') ||
+        (page === 'staff' && account?.role !== 'staff')) setPage(rolePage(account?.role))
+  }, [account?.role, page])
 
   const handleUserChanged = useCallback(user => {
     setAccount(current => current?.id === user.id ? { ...current, role: user.role } : current)
@@ -156,7 +167,10 @@ export default function App() {
         <img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" />
       </a>
       <nav className="main-nav" aria-label="Navegación principal">
-        {[...tabs, ...(account ? [{ id: 'my-appointments', label: 'Mis citas', icon: '▤' }] : [])].map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
+        {[{ id: 'client', label: 'Cotizar reparación', icon: '✳' },
+          ...(account?.role === 'staff' ? [{ id: 'staff', label: 'Técnico', icon: '⌁' }] : []),
+          ...(account?.role === 'admin' ? [{ id: 'admin', label: 'Administración', icon: '▦' }] : []),
+          ...(account ? [{ id: 'my-appointments', label: 'Mis citas', icon: '▤' }] : [])].map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
           <span className="nav-icon">{item.icon}</span>{item.label}
         </button>)}
       </nav>
@@ -169,8 +183,8 @@ export default function App() {
     <main className="main-content">
       {page === 'client' && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
       {page === 'my-appointments' && account && <MyAppointments token={token} refreshKey={claimStatus} />}
-      {page === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
-      {page === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}
+      {page === 'staff' && account?.role === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
+      {page === 'admin' && account?.role === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}
     </main>
     <footer className="footer"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>Precios sujetos a diagnóstico del técnico</span></footer>
     {loginMode && <AccountDialog initialMode={loginMode} onClose={() => setLoginMode(null)} onLogin={handleLogin} />}

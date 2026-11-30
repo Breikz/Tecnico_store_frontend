@@ -16,6 +16,3 @@ export async function api(path, { headers = {}, ...options } = {}) {
   if (!response.ok) throw new Error(data?.detail || `La solicitud falló (${response.status}).`)
   return data
 }
-
-export const roleHeader = (role, token) => ({ [role === 'admin' ? 'X-Admin-Token' : 'X-Staff-Token']: token })
-

@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, roleHeader } from '../../services/api.js'
-import RoleLogin from '../../components/auth/RoleLogin.jsx'
+import { api } from '../../services/api.js'
 import PageHeading from '../../components/common/PageHeading.jsx'
 import Metric from '../../components/common/MetricCard.jsx'
 import Status from '../../components/common/StatusBadge.jsx'
 import Empty from '../../components/common/EmptyState.jsx'
 import Loading from '../../components/common/LoadingState.jsx'
-import useRoleToken from '../../components/auth/useRoleToken.js'
 import { showDate } from '../../utils/appointment.js'
 import RoleAccessDenied from '../../components/auth/RoleAccessDenied.jsx'
 
 function StaffView({ account, accountToken, onAccountLogout }) {
-  const [legacyToken, setLegacyToken, legacyLogout] = useRoleToken('staff')
-  const accountAccess = ['staff', 'admin'].includes(account?.role) && Boolean(accountToken)
-  const token = account ? (accountAccess ? accountToken : '') : legacyToken
-  const logout = accountAccess ? onAccountLogout : legacyLogout
-  const headers = accountAccess ? { Authorization: `Bearer ${token}` } : roleHeader('staff', token)
+  const accountAccess = account?.role === 'staff' && Boolean(accountToken)
+  const token = accountAccess ? accountToken : ''
+  const logout = onAccountLogout
+  const headers = { Authorization: `Bearer ${token}` }
   const [appointments, setAppointments] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -31,8 +28,7 @@ function StaffView({ account, accountToken, onAccountLogout }) {
     try { await api(`/api/staff/appointments/${id}`, { method: 'PATCH', headers, body: JSON.stringify({ status }) }); setNotice(status === 'confirmed' ? 'Disponibilidad confirmada.' : 'Solicitud marcada como no disponible.'); refresh() }
     catch (err) { setError(err.message) }
   }
-  if (account && !accountAccess) return <RoleAccessDenied role="staff" onLogout={onAccountLogout} />
-  if (!token) return <RoleLogin role="staff" onLogin={setLegacyToken} />
+  if (!accountAccess) return <RoleAccessDenied role="staff" onLogout={onAccountLogout} />
   const pending = appointments.filter(a => a.status === 'requested')
   return <section className="dashboard-view">
     <div className="dashboard-heading"><PageHeading eyebrow="EQUIPO TECFAST" title="Disponibilidad del técnico" description="Confirma o rechaza las solicitudes de horario de los clientes." icon="⌁" /><button className="button button-quiet" onClick={logout}>Cerrar sesión</button></div>
