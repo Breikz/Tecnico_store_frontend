@@ -11,12 +11,6 @@ const roleNames = { admin: 'Administrador', staff: 'Técnico', client: 'Cliente'
 
 const API_STARTUP_WINDOW_MS = 90_000
 const API_RETRY_DELAY_MS = 4_000
-const initialResetToken = () => {
-  if (!window.location.hash.startsWith('#recuperar=')) return ''
-  try { return decodeURIComponent(window.location.hash.slice('#recuperar='.length)) }
-  catch { return '' }
-}
-
 function ApiStartupScreen({ timedOut, onRetry }) {
   return <main className="api-startup-shell" aria-live="polite">
     <section className="api-startup-card">
@@ -42,8 +36,7 @@ export default function App() {
   const [retryNumber, setRetryNumber] = useState(0)
   const [token, setToken] = useState(() => sessionStorage.getItem('tecfast_client_session') || '')
   const [account, setAccount] = useState(null)
-  const [loginMode, setLoginMode] = useState(() => initialResetToken() ? 'reset' : null)
-  const [resetToken, setResetToken] = useState(initialResetToken)
+  const [loginMode, setLoginMode] = useState(() => window.location.hash.startsWith('#recuperar=') ? 'forgot' : null)
   const [pendingClaim, setPendingClaim] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem('tecfast_pending_claim') || 'null') } catch { return null }
   })
@@ -68,19 +61,9 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const onHashChange = () => {
-      const nextToken = initialResetToken()
-      if (nextToken) { setResetToken(nextToken); setLoginMode('reset') }
-    }
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
-  }, [])
-
-  const clearResetLink = () => {
-    setResetToken('')
     if (window.location.hash.startsWith('#recuperar='))
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
-  }
+  }, [])
 
   useEffect(() => {
     if (!account) { openedAccount.current = null; return }
@@ -211,6 +194,6 @@ export default function App() {
       {page === 'admin' && account?.role === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}
     </main>
     <footer className="footer flex items-center justify-between"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>{account?.role === 'admin' || account?.role === 'staff' ? 'Gestión del taller TecFast' : 'Precios sujetos a diagnóstico del técnico'}</span></footer>
-    {loginMode && <AccountDialog initialMode={loginMode} resetToken={resetToken} onClose={() => { clearResetLink(); setLoginMode(null) }} onLogin={handleLogin} onResetComplete={clearResetLink} />}
+    {loginMode && <AccountDialog initialMode={loginMode} onClose={() => setLoginMode(null)} onLogin={handleLogin} />}
   </div>
 }

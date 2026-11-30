@@ -21,12 +21,13 @@ function loadGoogle() {
   return googleScript
 }
 
-export default function AccountDialog({ initialMode, resetToken, onClose, onLogin, onResetComplete }) {
+export default function AccountDialog({ initialMode, onClose, onLogin }) {
   const [mode, setMode] = useState(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -78,11 +79,13 @@ export default function AccountDialog({ initialMode, resetToken, onClose, onLogi
           method: 'POST', body: JSON.stringify({ email: email.trim() }),
         })
         setNotice(result.message)
+        setCode('')
+        setMode('reset')
         return
       }
       if (mode === 'reset') {
         await api('/api/auth/password/reset', {
-          method: 'POST', body: JSON.stringify({ token: resetToken, password }),
+          method: 'POST', body: JSON.stringify({ email: email.trim(), code, password }),
         })
         changeMode('login')
         setNotice('Contraseña actualizada. Ya puedes iniciar sesión.')
@@ -97,8 +100,7 @@ export default function AccountDialog({ initialMode, resetToken, onClose, onLogi
   }
 
   function changeMode(nextMode) {
-    if (mode === 'reset' && nextMode !== 'reset') onResetComplete()
-    setMode(nextMode); setError(''); setNotice(''); setPassword(''); setPasswordConfirmation('')
+    setMode(nextMode); setError(''); setNotice(''); setCode(''); setPassword(''); setPasswordConfirmation('')
   }
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
@@ -106,15 +108,17 @@ export default function AccountDialog({ initialMode, resetToken, onClose, onLogi
       <button className="icon-button google-login-close" type="button" aria-label="Cerrar" onClick={onClose}>×</button>
       <span className="eyebrow">CUENTA TECFAST</span>
       <h2 id="account-dialog-title">{mode === 'register' ? 'Crear cuenta' : mode === 'forgot' ? 'Recuperar contraseña' : mode === 'reset' ? 'Nueva contraseña' : 'Iniciar sesión'}</h2>
-      <p>{mode === 'register' ? 'Regístrate para consultar las citas vinculadas a tu cuenta y seguir sus cambios.' : mode === 'forgot' ? 'Te enviaremos un enlace si tienes una cuenta registrada con correo y contraseña.' : mode === 'reset' ? 'Crea una contraseña nueva para tu cuenta.' : 'Entra para consultar tus citas. También puedes cotizar sin una cuenta.'}</p>
+      <p>{mode === 'register' ? 'Regístrate para consultar las citas vinculadas a tu cuenta y seguir sus cambios.' : mode === 'forgot' ? 'Si tu cuenta usa correo y contraseña, te enviaremos un código de seis dígitos. Si entras con Google, usa el botón de Google.' : mode === 'reset' ? 'Escribe el código recibido por correo y elige una contraseña nueva. El código vence en 10 minutos.' : 'Entra para consultar tus citas. También puedes cotizar sin una cuenta.'}</p>
       <form className="account-form grid gap-3 mt-[18px]" onSubmit={submitEmail}>
         {mode === 'register' && <label>Nombre<input required minLength="2" maxLength="160" autoComplete="name" value={name} onChange={event => setName(event.target.value)} /></label>}
-        {mode !== 'reset' && <label>Correo electrónico<input required type="email" maxLength="320" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} /></label>}
-        {mode !== 'forgot' && <label>Contraseña{mode === 'reset' ? ' nueva' : ''}<input required type="password" minLength={mode === 'register' || mode === 'reset' ? 12 : undefined} maxLength="128" autoComplete={mode === 'register' || mode === 'reset' ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} /></label>}
-        {(mode === 'register' || mode === 'reset') && <label>Confirmar contraseña<input required type="password" minLength="12" maxLength="128" autoComplete="new-password" value={passwordConfirmation} onChange={event => setPasswordConfirmation(event.target.value)} /></label>}
-        {(mode === 'register' || mode === 'reset') && <small>Usa una contraseña de al menos 12 caracteres.</small>}
-        <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Espera…' : mode === 'register' ? 'Crear cuenta con correo' : mode === 'forgot' ? 'Enviar enlace' : mode === 'reset' ? 'Guardar contraseña' : 'Entrar con correo'}</button>
+        <label>Correo electrónico<input required type="email" maxLength="320" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} /></label>
+        {mode === 'reset' && <label>Código de seis dígitos<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength="6" maxLength="6" placeholder="000000" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} /></label>}
+        {mode !== 'forgot' && <label>Contraseña{mode === 'reset' ? ' nueva' : ''}<input required type="password" minLength={mode === 'register' || mode === 'reset' ? 8 : undefined} maxLength="128" autoComplete={mode === 'register' || mode === 'reset' ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} /></label>}
+        {(mode === 'register' || mode === 'reset') && <label>Confirmar contraseña<input required type="password" minLength="8" maxLength="128" autoComplete="new-password" value={passwordConfirmation} onChange={event => setPasswordConfirmation(event.target.value)} /></label>}
+        {(mode === 'register' || mode === 'reset') && <small>Usa una contraseña de al menos 8 caracteres.</small>}
+        <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Espera…' : mode === 'register' ? 'Crear cuenta con correo' : mode === 'forgot' ? 'Enviar código' : mode === 'reset' ? 'Guardar contraseña' : 'Entrar con correo'}</button>
       </form>
+      {mode === 'reset' && <p className="account-switch"><button type="button" onClick={() => changeMode('forgot')}>Solicitar otro código</button></p>}
       {mode === 'login' && <p className="account-switch"><button type="button" onClick={() => changeMode('forgot')}>¿Olvidaste tu contraseña?</button></p>}
       {(mode === 'login' || mode === 'register') && <><div className="account-divider"><span>o continúa con Google</span></div>
         {clientId ? <div className="google-login-button" ref={buttonRef} /> : <p>El acceso con Google todavía no está configurado.</p>}</>}
