@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api.js'
+import { useFeedback } from '../common/FeedbackPopup.jsx'
 
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 let googleScript
@@ -22,6 +23,7 @@ function loadGoogle() {
 }
 
 export default function AccountDialog({ initialMode, onClose, onLogin }) {
+  const feedback = useFeedback()
   const [mode, setMode] = useState(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -29,7 +31,6 @@ export default function AccountDialog({ initialMode, onClose, onLogin }) {
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const buttonRef = useRef(null)
 
@@ -78,7 +79,7 @@ export default function AccountDialog({ initialMode, onClose, onLogin }) {
         const result = await api('/api/auth/password/forgot', {
           method: 'POST', body: JSON.stringify({ email: email.trim() }),
         })
-        setNotice(result.message)
+        feedback.success(result.message)
         setCode('')
         setMode('reset')
         return
@@ -88,7 +89,7 @@ export default function AccountDialog({ initialMode, onClose, onLogin }) {
           method: 'POST', body: JSON.stringify({ email: email.trim(), code, password }),
         })
         changeMode('login')
-        setNotice('Contraseña actualizada. Ya puedes iniciar sesión.')
+        feedback.success('Contraseña actualizada. Ya puedes iniciar sesión.')
         return
       }
       const session = await api(mode === 'register' ? '/api/auth/register' : '/api/auth/email', {
@@ -100,7 +101,7 @@ export default function AccountDialog({ initialMode, onClose, onLogin }) {
   }
 
   function changeMode(nextMode) {
-    setMode(nextMode); setError(''); setNotice(''); setCode(''); setPassword(''); setPasswordConfirmation('')
+    setMode(nextMode); setError(''); setCode(''); setPassword(''); setPasswordConfirmation('')
   }
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
@@ -122,7 +123,6 @@ export default function AccountDialog({ initialMode, onClose, onLogin }) {
       {mode === 'login' && <p className="account-switch"><button type="button" onClick={() => changeMode('forgot')}>¿Olvidaste tu contraseña?</button></p>}
       {(mode === 'login' || mode === 'register') && <><div className="account-divider"><span>o continúa con Google</span></div>
         {clientId ? <div className="google-login-button" ref={buttonRef} /> : <p>El acceso con Google todavía no está configurado.</p>}</>}
-      {notice && <p className="success-banner" role="status">{notice}</p>}
       {error && <p className="error-banner" role="alert">{error}</p>}
       <p className="account-switch">{mode === 'register' ? '¿Ya tienes una cuenta?' : mode === 'login' ? '¿Aún no tienes una cuenta?' : '¿Recordaste tu contraseña?'} <button type="button" onClick={() => changeMode(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? 'Regístrate' : 'Inicia sesión'}</button></p>
     </section>

@@ -8,6 +8,7 @@ import Loading from '../../components/common/LoadingState.jsx'
 import { showDate } from '../../utils/appointment.js'
 import UserManagement from './UserManagement.jsx'
 import RoleAccessDenied from '../../components/auth/RoleAccessDenied.jsx'
+import { useFeedback } from '../../components/common/FeedbackPopup.jsx'
 
 const PRICE_PAGE_SIZE_OPTIONS = [10, 25, 50]
 const money = amount => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(amount) || 0)
@@ -29,6 +30,7 @@ function CloseIcon() {
 }
 
 function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
+  const feedback = useFeedback()
   const accountAccess = account?.role === 'admin' && Boolean(accountToken)
   const token = accountAccess ? accountToken : ''
   const logout = onAccountLogout
@@ -40,7 +42,6 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
   const [prices, setPrices] = useState([])
   const [blocks, setBlocks] = useState([])
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [priceDevice, setPriceDevice] = useState('')
   const [newDevice, setNewDevice] = useState(false)
   const [brand, setBrand] = useState('')
@@ -93,14 +94,14 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
   const existingPrice = prices.find(p => p.brand.toLocaleLowerCase('es') === brand.trim().toLocaleLowerCase('es') && p.model.toLocaleLowerCase('es') === model.trim().toLocaleLowerCase('es') && p.repair_code === repairCode)
 
   async function savePrice(e) {
-    e.preventDefault(); setPriceError(''); setNotice('')
+    e.preventDefault(); setPriceError('')
     if (creatingPrice && existingPrice) {
       setPriceError('Ya existe un precio para este modelo y reparación. Usa el lápiz del listado para editarlo.')
       return
     }
     try {
       await api('/api/admin/model-prices', { method: 'PUT', headers, body: JSON.stringify({ brand, model, repair_code: repairCode, price: Number(priceValue) }) })
-      setNotice(`${editingPrice ? 'Precio actualizado' : 'Servicio agregado'} para ${brand} ${model}.`)
+      feedback.success(`${editingPrice ? 'Precio actualizado' : 'Servicio agregado'} para ${brand} ${model}.`)
       setNewDevice(false); setEditingPrice(null); setCreatingPrice(false); await refresh()
     } catch (err) { setPriceError(err.message) }
   }
@@ -121,14 +122,14 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
     setEditingPrice(null); setNewDevice(false); setPriceError('')
   }
   async function createBlock(e) {
-    e.preventDefault(); setError(''); setNotice('')
+    e.preventDefault(); setError('')
     const startsAt = new Date(`${blockDate}T${blockStart}:00-05:00`).toISOString()
     const endsAt = new Date(`${blockDate}T${blockEnd}:00-05:00`).toISOString()
-    try { await api('/api/admin/blocks', { method: 'POST', headers, body: JSON.stringify({ starts_at: startsAt, ends_at: endsAt, reason: blockReason }) }); setNotice('Horario bloqueado para nuevas solicitudes.'); await refresh() }
+    try { await api('/api/admin/blocks', { method: 'POST', headers, body: JSON.stringify({ starts_at: startsAt, ends_at: endsAt, reason: blockReason }) }); feedback.success('Horario bloqueado para nuevas solicitudes.'); await refresh() }
     catch (err) { setError(err.message) }
   }
   async function removeBlock(id) {
-    try { await api(`/api/admin/blocks/${id}`, { method: 'DELETE', headers }); setNotice('Bloqueo retirado.'); await refresh() }
+    try { await api(`/api/admin/blocks/${id}`, { method: 'DELETE', headers }); feedback.success('Bloqueo retirado.'); await refresh() }
     catch (err) { setError(err.message) }
   }
   return <section className="dashboard-view flex flex-col gap-5">
@@ -139,7 +140,7 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
         ['availability', 'Horarios', '◷'], ['users', 'Usuarios', '♙'], ['revenue', 'Ingresos', 'S/'],
       ].map(([id, label, icon]) => <button key={id} type="button" className={`workspace-tab ${section === id ? 'active' : ''}`} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}><span aria-hidden="true">{icon}</span>{label}{id === 'appointments' && pendingCount > 0 && <b>{pendingCount}</b>}</button>)}
     </nav>
-    {error && <div className="error-banner">{error}</div>}{notice && <div className="success-banner">{notice}</div>}
+    {error && <div className="error-banner">{error}</div>}
     {section === 'overview' && <><div className="metric-grid grid grid-cols-1 gap-[9px] min-[621px]:grid-cols-3 min-[621px]:gap-[15px]"><Metric label="Citas registradas" value={appointments.length} icon="▤" /><Metric label="Pendientes de confirmación" value={pendingCount} icon="◷" /><Metric label="Sin técnico asignado" value={unassignedCount} icon="⌁" /></div>
       <div className="workspace-shortcuts grid grid-cols-1 gap-[10px] min-[801px]:grid-cols-3 min-[801px]:gap-[15px]"><button className="workspace-shortcut card" type="button" onClick={() => setSection('appointments')}><span>AGENDA</span><strong>Revisar citas</strong><small>Consulta el estado y los datos de cada solicitud.</small><i aria-hidden="true">→</i></button><button className="workspace-shortcut card" type="button" onClick={() => setSection('prices')}><span>CATÁLOGO</span><strong>Gestionar precios</strong><small>Busca, registra y edita precios referenciales.</small><i aria-hidden="true">→</i></button><button className="workspace-shortcut card" type="button" onClick={() => setSection('users')}><span>ACCESOS</span><strong>Gestionar usuarios</strong><small>Asigna roles o bloquea cuentas del sistema.</small><i aria-hidden="true">→</i></button></div></>}
     {loading && appointments.length === 0 ? <Loading /> : <>

@@ -1,6 +1,7 @@
 .users-section { margin-top: 22px; }
 .users-search { display: flex; align-items: flex-end; gap: 12px; margin: 18px 0; }
 .users-search label { display: grid; gap: 6px; width: min(420px, 100%); font-size: 13px; font-weight: 700; }
+.users-search .users-role-filter { width: min(210px, 100%); }
 .users-search input { width: 100%; }
 .users-section td strong, .users-section td small { display: block; }
 .users-section td small { color: var(--muted); margin-top: 4px; }
