@@ -19,7 +19,6 @@ function ClientView({ account, token, onSignIn, onGuestBooking, onClearClaimStat
   const [bookingDone, setBookingDone] = useState(null)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const [email, setEmail] = useState('')
   const [date, setDate] = useState('')
   const [time, setTime] = useState('09:00')
   const listRef = useRef(null)
@@ -68,7 +67,6 @@ function ClientView({ account, token, onSignIn, onGuestBooking, onClearClaimStat
     try {
       const appointment = await api('/api/appointments', { method: 'POST', headers: account ? { Authorization: `Bearer ${token}` } : {}, body: JSON.stringify({
         quote_id: quote.quote_id, customer_name: name.trim(), customer_phone: phone.trim(),
-        ...(!account ? { customer_email: email.trim() } : {}),
         brand: quote.brand, model: quote.model, issue: quote.issue_name || quote.issue_code || 'Diagnóstico técnico',
         scheduled_at: local.toISOString(), notes: 'Solicitud enviada por el cliente; pendiente de confirmación del taller.',
       }) })
@@ -89,9 +87,9 @@ function ClientView({ account, token, onSignIn, onGuestBooking, onClearClaimStat
   return <div className="client-layout grid grid-cols-1 items-start gap-[23px] min-[901px]:grid-cols-[minmax(0,1fr)_305px]">
     <section className="chat-panel card flex flex-col min-w-0">
       <div className="chat-header flex flex-col items-start justify-between gap-5 min-[621px]:flex-row"><PageHeading eyebrow="COTIZACIÓN EN LÍNEA" title="Cuéntanos qué le pasa" description="Te orientamos con un precio referencial de mercado para tu modelo." icon="✳" />
-        <button className="button button-quiet" disabled={busy} onClick={() => { setMessages([{ role: 'assistant', content: welcomeMessage }]); setCaseMessages([]); setQuote(null); setChatStatus(''); setDevice(null); setBooking(false); setBookingDone(null); setName(account?.name || ''); setPhone(''); setEmail(''); setDate(''); setTime('09:00'); setError(''); onClearClaimStatus() }}>Nueva consulta</button>
+        <button className="button button-quiet" disabled={busy} onClick={() => { setMessages([{ role: 'assistant', content: welcomeMessage }]); setCaseMessages([]); setQuote(null); setChatStatus(''); setDevice(null); setBooking(false); setBookingDone(null); setName(account?.name || ''); setPhone(''); setDate(''); setTime('09:00'); setError(''); onClearClaimStatus() }}>Nueva consulta</button>
       </div>
-      {!account && <div className="account-invitation"><p>¿Quieres seguir tus citas? Inicia sesión o crea una cuenta. También puedes continuar como invitado.</p><button className="button button-quiet" type="button" onClick={() => onSignIn('login')}>Entrar o registrarme</button></div>}
+      {!account && <div className="account-invitation"><p>Inicia sesión o crea una cuenta para seguir tus citas y recibir avisos en el correo de tu cuenta. También puedes solicitar una cita como invitado y vincularla después.</p><button className="button button-quiet" type="button" onClick={() => onSignIn('login')}>Entrar o registrarme</button></div>}
       <div className="message-list flex flex-1 flex-col gap-5 overflow-y-auto" ref={listRef}>
         {messages.map((message, index) => <div key={index} className={`message-row ${message.role}`}>
           <span className={`avatar ${message.role}`}>{message.role === 'assistant' ? 'T' : 'Tú'}</span>
@@ -105,10 +103,10 @@ function ClientView({ account, token, onSignIn, onGuestBooking, onClearClaimStat
       {quote && !booking && <div className="quote-actions grid grid-cols-1 items-center gap-3 min-[621px]:grid-cols-[1fr_auto]"><div className="quote-summary"><span className="quote-check">✓</span><div><strong>{quote.status === 'estimate' ? 'Cotización orientativa lista' : 'Revisión técnica requerida'}</strong><small>{quote.brand || 'Equipo por identificar'} {quote.model || ''} · {quote.issue_name || 'Reparación'}</small>{quote.is_simulated && <em className="sample-price-note">PRECIO FICTICIO · SOLO PARA PRUEBAS</em>}</div>{quote.min_price != null && <b>S/ {Number(quote.min_price).toFixed(2)}</b>}</div><button className="button button-primary" onClick={() => setBooking(true)}>Solicitar una cita <span>→</span></button></div>}
       {booking && <form className="booking-form" onSubmit={submitBooking}>
         <div className="booking-title flex items-start justify-between"><div><span className="eyebrow">SIGUIENTE PASO</span><h2>Solicitar una cita</h2><p>El taller confirmará la disponibilidad del horario.</p></div><button type="button" className="icon-button" aria-label="Cerrar" onClick={() => setBooking(false)}>×</button></div>
-        <div className="form-grid grid grid-cols-1 gap-[13px] min-[621px]:grid-cols-2"><label>Nombre<input required minLength="2" maxLength="120" value={name} onChange={e => setName(e.target.value)} placeholder="Tu nombre" /></label><label>Celular<input required minLength="7" maxLength="30" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Tu número de celular" /></label>{!account && <label>Correo para recibir avisos<input required type="email" maxLength="320" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="tu@correo.com" /></label>}<label>Fecha preferida<input required type="date" min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })} value={date} onChange={e => setDate(e.target.value)} /></label><label>Hora preferida<input required type="time" value={time} onChange={e => setTime(e.target.value)} /></label></div>
+        <div className="form-grid grid grid-cols-1 gap-[13px] min-[621px]:grid-cols-2"><label>Nombre<input required minLength="2" maxLength="120" value={name} onChange={e => setName(e.target.value)} placeholder="Tu nombre" /></label><label>Celular<input required minLength="7" maxLength="30" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Tu número de celular" /></label><label>Fecha preferida<input required type="date" min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })} value={date} onChange={e => setDate(e.target.value)} /></label><label>Hora preferida<input required type="time" value={time} onChange={e => setTime(e.target.value)} /></label></div>
         <button disabled={busy} className="button button-primary" type="submit">{busy ? 'Enviando…' : 'Enviar solicitud'}</button>
       </form>}
-      {bookingDone && !account && <div className="post-booking-account"><div><strong>¿Quieres registrarte?</strong><p>Crea una cuenta para estar pendiente de los cambios de esta cita. La vincularemos al terminar el registro.</p></div><div className="post-booking-actions"><button className="button button-primary" type="button" onClick={() => onSignIn('register')}>Crear cuenta</button><button className="button button-quiet" type="button" onClick={() => onSignIn('login')}>Ya tengo cuenta</button></div></div>}
+      {bookingDone && !account && <div className="post-booking-account"><div><strong>¿Quieres registrarte?</strong><p>Crea una cuenta para consultar esta cita y recibir avisos en el correo con el que te registres. La vincularemos al iniciar sesión.</p></div><div className="post-booking-actions"><button className="button button-primary" type="button" onClick={() => onSignIn('register')}>Crear cuenta</button><button className="button button-quiet" type="button" onClick={() => onSignIn('login')}>Ya tengo cuenta</button></div></div>}
       {error && <div className="error-banner">{error}</div>}
       <form className="composer" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} disabled={busy || booking} maxLength="2000" placeholder={booking ? 'Completa el formulario para continuar…' : 'Escribe qué le sucede a tu celular…'} /><button type="submit" aria-label="Enviar" disabled={!draft.trim() || busy || booking}>↑</button></form>
       <p className="privacy-note">No envíes contraseñas, códigos de desbloqueo ni información privada.</p>
