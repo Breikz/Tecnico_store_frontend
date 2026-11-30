@@ -10,6 +10,7 @@ import UserManagement from './UserManagement.jsx'
 import RoleAccessDenied from '../../components/auth/RoleAccessDenied.jsx'
 
 const PRICE_PAGE_SIZE_OPTIONS = [10, 25, 50]
+const money = amount => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(amount) || 0)
 
 function EyeIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" /><circle cx="12" cy="12" r="2.6" /></svg>
@@ -33,6 +34,7 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
   const logout = onAccountLogout
   const [section, setSection] = useState('overview')
   const [appointments, setAppointments] = useState([])
+  const [revenue, setRevenue] = useState({ total_income: 0, technician_payouts: 0, workshop_income: 0, completed_services: 0, technicians: [], services: [] })
   const [services, setServices] = useState([])
   const [models, setModels] = useState([])
   const [prices, setPrices] = useState([])
@@ -61,11 +63,12 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
   const refresh = useCallback(async () => {
     if (!token) return
     try {
-      const [a, s, m, p, b] = await Promise.all([
+      const [a, s, m, p, b, r] = await Promise.all([
         api('/api/admin/appointments', { headers }), api('/api/services'), api('/api/models'),
         api('/api/admin/model-prices', { headers }), api('/api/admin/blocks', { headers }),
+        api('/api/admin/revenue', { headers }),
       ])
-      setAppointments(a); setServices(s); setModels(m); setPrices(p); setBlocks(b); setError('')
+      setAppointments(a); setServices(s); setModels(m); setPrices(p); setBlocks(b); setRevenue(r); setError('')
       if (!repairCode && s.length) setRepairCode(s[0].code)
     } catch (err) { setError(err.message); if (err.message.includes('401') || err.message.includes('403')) logout() }
   }, [token, headers])
@@ -85,6 +88,7 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
   if (!accountAccess) return <RoleAccessDenied role="admin" onLogout={onAccountLogout} />
   const pendingCount = appointments.filter(a => a.status === 'requested').length
   const unassignedCount = appointments.filter(a => a.status === 'requested' && !a.technician_id).length
+  const noServiceAppointments = appointments.filter(a => a.status === 'no_service')
   const appointmentList = section === 'overview' ? appointments.slice(0, 5) : appointments
   const existingPrice = prices.find(p => p.brand.toLocaleLowerCase('es') === brand.trim().toLocaleLowerCase('es') && p.model.toLocaleLowerCase('es') === model.trim().toLocaleLowerCase('es') && p.repair_code === repairCode)
 
@@ -132,7 +136,7 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
     <nav className="workspace-tabs" aria-label="Secciones de administración">
       {[
         ['overview', 'Resumen', '▦'], ['appointments', 'Citas', '▤'], ['prices', 'Precios', 'S/'],
-        ['availability', 'Horarios', '◷'], ['users', 'Usuarios', '♙'],
+        ['availability', 'Horarios', '◷'], ['users', 'Usuarios', '♙'], ['revenue', 'Ingresos', 'S/'],
       ].map(([id, label, icon]) => <button key={id} type="button" className={`workspace-tab ${section === id ? 'active' : ''}`} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}><span aria-hidden="true">{icon}</span>{label}{id === 'appointments' && pendingCount > 0 && <b>{pendingCount}</b>}</button>)}
     </nav>
     {error && <div className="error-banner">{error}</div>}{notice && <div className="success-banner">{notice}</div>}
@@ -140,8 +144,20 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
       <div className="workspace-shortcuts"><button className="workspace-shortcut card" type="button" onClick={() => setSection('appointments')}><span>AGENDA</span><strong>Revisar citas</strong><small>Consulta el estado y los datos de cada solicitud.</small><i aria-hidden="true">→</i></button><button className="workspace-shortcut card" type="button" onClick={() => setSection('prices')}><span>CATÁLOGO</span><strong>Gestionar precios</strong><small>Busca, registra y edita precios referenciales.</small><i aria-hidden="true">→</i></button><button className="workspace-shortcut card" type="button" onClick={() => setSection('users')}><span>ACCESOS</span><strong>Gestionar usuarios</strong><small>Asigna roles o bloquea cuentas del sistema.</small><i aria-hidden="true">→</i></button></div></>}
     {loading && appointments.length === 0 ? <Loading /> : <>
       {(section === 'overview' || section === 'appointments') && <section className="card table-card"><div className="section-heading"><div><span className="eyebrow">AGENDA DEL TALLER</span><h2>{section === 'overview' ? 'Citas recientes' : 'Todas las citas'}</h2><p>Solicitudes y estados de las citas registradas.</p></div>{section === 'overview' && <button className="button button-quiet" type="button" onClick={() => setSection('appointments')}>Ver agenda →</button>}</div>
-        {appointments.length === 0 ? <Empty text="Aún no hay citas registradas." /> : <div className="table-scroll"><table><thead><tr><th>Cita</th><th>Fecha y hora</th><th>Estado</th><th>Cliente</th><th>Celular</th><th>Equipo</th><th>Reparación</th><th>Técnico</th><th>Precio</th></tr></thead><tbody>{appointmentList.map(a => <tr key={a.id}><td>#{a.id}</td><td>{showDate(a.scheduled_at)}</td><td><Status value={a.status} /></td><td>{a.customer_name}</td><td>{a.customer_phone}</td><td>{a.brand} {a.model}</td><td>{a.issue}</td><td>{a.technician_name || <span className="assignment-unassigned">Sin asignar</span>}</td><td>{a.quote_price == null ? 'Pendiente' : <>{`S/ ${Number(a.quote_price).toFixed(2)}`}{a.quote_is_simulated && <small className="sample-price-note">FICTICIO</small>}</>}</td></tr>)}</tbody></table></div>}
+        {appointments.length === 0 ? <Empty text="Aún no hay citas registradas." /> : <div className="table-scroll"><table><thead><tr><th>Cita</th><th>Fecha y hora</th><th>Estado</th><th>Cliente</th><th>Celular</th><th>Equipo</th><th>Reparación</th><th>Técnico</th><th>Precio referencial</th><th>Precio final</th></tr></thead><tbody>{appointmentList.map(a => <tr key={a.id}><td>#{a.id}</td><td>{showDate(a.scheduled_at)}</td><td><Status value={a.status} /></td><td>{a.customer_name}</td><td>{a.customer_phone}</td><td>{a.brand} {a.model}</td><td>{a.issue}</td><td>{a.technician_name || <span className="assignment-unassigned">Sin asignar</span>}</td><td>{a.quote_price == null ? 'Pendiente' : <>{money(a.quote_price)}{a.quote_is_simulated && <small className="sample-price-note">FICTICIO</small>}</>}</td><td>{a.final_price == null ? 'Pendiente' : money(a.final_price)}</td></tr>)}</tbody></table></div>}
       </section>}
+      {section === 'revenue' && <>
+        <div className="metric-grid"><Metric label="Ingresos totales" value={money(revenue.total_income)} icon="S/" /><Metric label="Para técnicos (30 %)" value={money(revenue.technician_payouts)} icon="⌁" /><Metric label="Para el taller" value={money(revenue.workshop_income)} icon="▦" /></div>
+        <section className="card table-card"><div className="section-heading"><div><span className="eyebrow">REPARTO POR TÉCNICO</span><h2>Ingresos por servicios cerrados</h2><p>Solo cuentan los trabajos con precio final y detalle registrados. Total: {revenue.completed_services} servicios.</p></div></div>
+          {revenue.technicians.length === 0 ? <Empty text="Aún no hay servicios cobrados. Las citas sin reparación no generan ingresos ni comisión." /> : <div className="table-scroll"><table><thead><tr><th>Técnico</th><th>Servicios</th><th>Ingresos generados</th><th>Parte del técnico (30 %)</th><th>Parte del taller</th></tr></thead><tbody>{revenue.technicians.map(t => <tr key={t.technician_id}><td>{t.technician_name}</td><td>{t.completed_services}</td><td>{money(t.total_income)}</td><td><strong>{money(t.technician_share)}</strong></td><td>{money(Number(t.total_income) - Number(t.technician_share))}</td></tr>)}</tbody></table></div>}
+        </section>
+        <section className="card table-card"><div className="section-heading"><div><span className="eyebrow">DETALLE DE INGRESOS</span><h2>Servicios realizados</h2><p>Precio final, reparto y trabajo registrado por el técnico.</p></div></div>
+          {revenue.services.length === 0 ? <Empty text="Aún no hay servicios cerrados." /> : <div className="table-scroll"><table><thead><tr><th>Cierre</th><th>Cita</th><th>Técnico</th><th>Cliente y equipo</th><th>Precio final</th><th>Técnico (30 %)</th><th>Taller</th><th>Detalle</th></tr></thead><tbody>{revenue.services.map(s => <tr key={s.id}><td>{showDate(s.completed_at)}</td><td>#{s.id}</td><td>{s.technician_name || 'Técnico'}</td><td>{s.customer_name}<small>{s.brand} {s.model} · {s.issue}</small></td><td>{money(s.final_price)}</td><td>{money(s.technician_share)}</td><td>{money(Number(s.final_price) - Number(s.technician_share))}</td><td>{s.service_detail}</td></tr>)}</tbody></table></div>}
+        </section>
+        <section className="card table-card"><div className="section-heading"><div><span className="eyebrow">SIN TRANSACCIÓN</span><h2>Citas cerradas sin reparación</h2><p>{noServiceAppointments.length} casos sin cobro ni comisión.</p></div></div>
+          {noServiceAppointments.length === 0 ? <Empty text="No hay cierres sin reparación." /> : <div className="table-scroll"><table><thead><tr><th>Cita</th><th>Cliente</th><th>Técnico</th><th>Equipo</th><th>Motivo</th><th>Ingreso</th></tr></thead><tbody>{noServiceAppointments.map(a => <tr key={a.id}><td>#{a.id}</td><td>{a.customer_name}</td><td>{a.technician_name}</td><td>{a.brand} {a.model}</td><td>{a.service_detail}</td><td>{money(0)}</td></tr>)}</tbody></table></div>}
+        </section>
+      </>}
       {section === 'prices' && <section className="card admin-section"><div className="section-heading price-catalog-heading"><div><span className="eyebrow">CATÁLOGO DEL TALLER</span><h2>Precios por modelo y reparación</h2><p>Los precios referenciales orientan al cliente; el técnico confirma el costo final.</p></div><button className="button button-primary" type="button" onClick={openCreatePrice}>+ Agregar nuevo servicio</button></div>
         {prices.length > 0 ? <>
           <div className="price-toolbar"><label className="price-search">Buscar modelo o reparación<span className="search-input-wrap"><SearchIcon /><input aria-label="Buscar modelo o reparación" value={priceSearch} onChange={e => setPriceSearch(e.target.value)} placeholder="Ej.: iPhone 13, falla de carga" /></span></label><label className="page-size-select">Mostrar<select value={pricePageSize} onChange={e => setPricePageSize(Number(e.target.value))}>{PRICE_PAGE_SIZE_OPTIONS.map(size => <option key={size} value={size}>{size} registros</option>)}</select></label></div>

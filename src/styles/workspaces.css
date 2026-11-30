@@ -19,6 +19,14 @@
 .assignment-unassigned { color: var(--muted); font-style: italic; }
 .technician-workspace .decision-actions { flex-wrap: wrap; justify-content: flex-end; }
 .technician-workspace .decision-actions .button { white-space: nowrap; }
+.service-close-modal { width: min(540px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; }
+.service-close-modal .modal-form { display: grid; gap: 15px; }
+.service-close-modal textarea { width: 100%; min-height: 115px; resize: vertical; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--navy); font: inherit; }
+.service-close-modal textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+.service-share-preview { margin: 0; padding: 12px; border-radius: 9px; color: var(--navy); background: rgba(145, 196, 232, .12); font-size: 12px; }
+.service-share-preview strong { font-size: 16px; }
+.status-badge.no_service { color: #9b5449; background: #fff0eb; }
+.theme-dark .status-badge.no_service { color: #ffc1b4; background: #4b2b2a; }
 
 .theme-dark .workspace-tabs { background: #151e2b; border-color: #2a3748; }
 .theme-dark .workspace-tab.active { color: #e9f5fd; background: #203c52; }
