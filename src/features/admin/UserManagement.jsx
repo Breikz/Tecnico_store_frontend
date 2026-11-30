@@ -18,13 +18,16 @@ export default function UserManagement({ headers, onUserChanged }) {
     try {
       const result = await api(`/api/admin/users?search=${encodeURIComponent(search)}&page=${page}&pageSize=10`, { headers })
       setData(result)
-      setDraftRoles(Object.fromEntries(result.items.map(user => [user.id, user.role])))
       setError('')
     } catch (err) { setError(err.message) }
     finally { setLoading(false) }
   }, [headers, search, page])
 
-  useEffect(() => { setLoading(true); refresh() }, [refresh])
+  useEffect(() => {
+    setLoading(true); refresh()
+    const timer = window.setInterval(refresh, 30000)
+    return () => window.clearInterval(timer)
+  }, [refresh])
 
   async function updateUser(user, path, body, success) {
     setBusyId(user.id); setError(''); setNotice('')
@@ -33,6 +36,7 @@ export default function UserManagement({ headers, onUserChanged }) {
         method: 'PATCH', headers, body: JSON.stringify(body),
       })
       onUserChanged(updated)
+      setDraftRoles(current => { const next = { ...current }; delete next[user.id]; return next })
       setNotice(success)
       await refresh()
     } catch (err) { setError(err.message) }
@@ -42,7 +46,7 @@ export default function UserManagement({ headers, onUserChanged }) {
   const pages = Math.max(1, Math.ceil(data.total / data.page_size))
 
   return <section className="card admin-section users-section">
-    <div className="section-heading"><div><span className="eyebrow">CUENTAS TECFAST</span><h2>Usuarios y permisos</h2><p>Las cuentas nuevas son clientes. Asigna funciones o bloquea el acceso cuando sea necesario.</p></div><button className="button button-quiet" type="button" onClick={refresh}>↻ Actualizar</button></div>
+    <div className="section-heading"><div><span className="eyebrow">CUENTAS TECFAST</span><h2>Usuarios y permisos</h2><p>Las cuentas nuevas son clientes. Asigna funciones o bloquea el acceso cuando sea necesario.</p></div></div>
     <form className="users-search" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(query.trim()) }}>
       <label>Buscar por nombre o correo<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Nombre o correo" maxLength="100" /></label>
       <button className="button button-quiet" type="submit">Buscar</button>

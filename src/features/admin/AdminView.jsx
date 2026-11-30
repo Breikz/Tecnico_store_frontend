@@ -50,6 +50,8 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
   const [pricePageSize, setPricePageSize] = useState(10)
   const [viewingPrice, setViewingPrice] = useState(null)
   const [editingPrice, setEditingPrice] = useState(null)
+  const [creatingPrice, setCreatingPrice] = useState(false)
+  const [priceError, setPriceError] = useState('')
   const [blockDate, setBlockDate] = useState('')
   const [blockStart, setBlockStart] = useState('09:00')
   const [blockEnd, setBlockEnd] = useState('10:00')
@@ -76,30 +78,42 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
   useEffect(() => { setPricePage(current => Math.min(current, totalPricePages)) }, [totalPricePages])
   useEffect(() => { if (!newDevice && devices.length && !priceDevice) setPriceDevice(`${devices[0].brand}|${devices[0].model}`) }, [devices, newDevice, priceDevice])
   useEffect(() => {
-    if (newDevice) return
+    if (newDevice || editingPrice) return
     const [selectedBrand, selectedModel] = priceDevice.split('|')
     setBrand(selectedBrand || ''); setModel(selectedModel || '')
-    const item = prices.find(p => p.brand.toLowerCase() === selectedBrand?.toLowerCase() && p.model.toLowerCase() === selectedModel?.toLowerCase() && p.repair_code === repairCode)
-    setPriceValue(item ? String(item.price) : '')
-  }, [priceDevice, repairCode, prices, newDevice])
+  }, [priceDevice, newDevice, editingPrice])
   if (!accountAccess) return <RoleAccessDenied role="admin" onLogout={onAccountLogout} />
   const pendingCount = appointments.filter(a => a.status === 'requested').length
   const appointmentList = section === 'overview' ? appointments.slice(0, 5) : appointments
+  const existingPrice = prices.find(p => p.brand.toLocaleLowerCase('es') === brand.trim().toLocaleLowerCase('es') && p.model.toLocaleLowerCase('es') === model.trim().toLocaleLowerCase('es') && p.repair_code === repairCode)
 
   async function savePrice(e) {
-    e.preventDefault(); setError(''); setNotice('')
+    e.preventDefault(); setPriceError(''); setNotice('')
+    if (creatingPrice && existingPrice) {
+      setPriceError('Ya existe un precio para este modelo y reparación. Usa el lápiz del listado para editarlo.')
+      return
+    }
     try {
       await api('/api/admin/model-prices', { method: 'PUT', headers, body: JSON.stringify({ brand, model, repair_code: repairCode, price: Number(priceValue) }) })
-      setNotice(`${editingPrice ? 'Precio actualizado' : 'Precio guardado'} para ${brand} ${model}.`); setNewDevice(false); setEditingPrice(null); await refresh()
-    } catch (err) { setError(err.message) }
+      setNotice(`${editingPrice ? 'Precio actualizado' : 'Servicio agregado'} para ${brand} ${model}.`)
+      setNewDevice(false); setEditingPrice(null); setCreatingPrice(false); await refresh()
+    } catch (err) { setPriceError(err.message) }
+  }
+  function openCreatePrice() {
+    setEditingPrice(null); setViewingPrice(null); setNewDevice(true)
+    setBrand(''); setModel('')
+    setPriceValue(''); setPriceError(''); setCreatingPrice(true)
+  }
+  function closeCreatePrice() {
+    setCreatingPrice(false); setNewDevice(false); setPriceError(''); setPriceValue('')
   }
   function editPrice(price) {
-    setEditingPrice(price); setViewingPrice(null); setNewDevice(false)
+    setEditingPrice(price); setCreatingPrice(false); setViewingPrice(null); setNewDevice(false); setPriceError('')
     setPriceDevice(`${price.brand}|${price.model}`); setBrand(price.brand); setModel(price.model)
     setRepairCode(price.repair_code); setPriceValue(String(price.price))
   }
   function cancelEdit() {
-    setEditingPrice(null); setNewDevice(false)
+    setEditingPrice(null); setNewDevice(false); setPriceError('')
   }
   async function createBlock(e) {
     e.preventDefault(); setError(''); setNotice('')
@@ -124,19 +138,15 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
     {section === 'overview' && <><div className="metric-grid"><Metric label="Citas registradas" value={appointments.length} icon="▤" /><Metric label="Pendientes de confirmación" value={pendingCount} icon="◷" /><Metric label="Precios en catálogo" value={prices.length} icon="S/" /></div>
       <div className="workspace-shortcuts"><button className="workspace-shortcut card" type="button" onClick={() => setSection('appointments')}><span>AGENDA</span><strong>Revisar citas</strong><small>Consulta el estado y los datos de cada solicitud.</small><i aria-hidden="true">→</i></button><button className="workspace-shortcut card" type="button" onClick={() => setSection('prices')}><span>CATÁLOGO</span><strong>Gestionar precios</strong><small>Busca, registra y edita precios referenciales.</small><i aria-hidden="true">→</i></button><button className="workspace-shortcut card" type="button" onClick={() => setSection('users')}><span>ACCESOS</span><strong>Gestionar usuarios</strong><small>Asigna roles o bloquea cuentas del sistema.</small><i aria-hidden="true">→</i></button></div></>}
     {loading && appointments.length === 0 ? <Loading /> : <>
-      {(section === 'overview' || section === 'appointments') && <section className="card table-card"><div className="section-heading"><div><span className="eyebrow">AGENDA DEL TALLER</span><h2>{section === 'overview' ? 'Citas recientes' : 'Todas las citas'}</h2><p>Solicitudes y estados de las citas registradas.</p></div>{section === 'overview' ? <button className="button button-quiet" type="button" onClick={() => setSection('appointments')}>Ver agenda →</button> : <button className="button button-quiet" type="button" onClick={refresh}>↻ Actualizar</button>}</div>
+      {(section === 'overview' || section === 'appointments') && <section className="card table-card"><div className="section-heading"><div><span className="eyebrow">AGENDA DEL TALLER</span><h2>{section === 'overview' ? 'Citas recientes' : 'Todas las citas'}</h2><p>Solicitudes y estados de las citas registradas.</p></div>{section === 'overview' && <button className="button button-quiet" type="button" onClick={() => setSection('appointments')}>Ver agenda →</button>}</div>
         {appointments.length === 0 ? <Empty text="Aún no hay citas registradas." /> : <div className="table-scroll"><table><thead><tr><th>Cita</th><th>Fecha y hora</th><th>Estado</th><th>Cliente</th><th>Celular</th><th>Equipo</th><th>Reparación</th><th>Precio</th></tr></thead><tbody>{appointmentList.map(a => <tr key={a.id}><td>#{a.id}</td><td>{showDate(a.scheduled_at)}</td><td><Status value={a.status} /></td><td>{a.customer_name}</td><td>{a.customer_phone}</td><td>{a.brand} {a.model}</td><td>{a.issue}</td><td>{a.quote_price == null ? 'Pendiente' : <>{`S/ ${Number(a.quote_price).toFixed(2)}`}{a.quote_is_simulated && <small className="sample-price-note">FICTICIO</small>}</>}</td></tr>)}</tbody></table></div>}
       </section>}
-      {section === 'prices' && <section className="card admin-section"><div className="section-heading"><div><span className="eyebrow">CATÁLOGO DEL TALLER</span><h2>Precios por modelo y reparación</h2><p>Los precios referenciales orientan al cliente; el técnico confirma el costo final.</p></div></div>
+      {section === 'prices' && <section className="card admin-section"><div className="section-heading price-catalog-heading"><div><span className="eyebrow">CATÁLOGO DEL TALLER</span><h2>Precios por modelo y reparación</h2><p>Los precios referenciales orientan al cliente; el técnico confirma el costo final.</p></div><button className="button button-primary" type="button" onClick={openCreatePrice}>+ Agregar nuevo servicio</button></div>
         {prices.length > 0 ? <>
           <div className="price-toolbar"><label className="price-search">Buscar modelo o reparación<span className="search-input-wrap"><SearchIcon /><input aria-label="Buscar modelo o reparación" value={priceSearch} onChange={e => setPriceSearch(e.target.value)} placeholder="Ej.: iPhone 13, falla de carga" /></span></label><label className="page-size-select">Mostrar<select value={pricePageSize} onChange={e => setPricePageSize(Number(e.target.value))}>{PRICE_PAGE_SIZE_OPTIONS.map(size => <option key={size} value={size}>{size} registros</option>)}</select></label></div>
           <div className="table-scroll compact-table"><table><thead><tr><th>Marca</th><th>Modelo</th><th>Reparación</th><th>Precio referencial</th><th>Origen / fecha</th><th className="actions-heading">Acciones</th></tr></thead><tbody>{paginatedPrices.map(p => <tr key={`${p.brand}-${p.model}-${p.repair_code}`}><td>{p.brand}</td><td>{p.model}</td><td>{p.repair_name}</td><td><strong>S/ {Number(p.price).toFixed(2)}</strong></td><td>{p.verified_on === 'SIMULADO' ? <span className="sample-price-note">FICTICIO</span> : p.verified_on}</td><td><div className="row-actions"><button type="button" className="icon-button" title="Ver precio" aria-label={`Ver precio de ${p.brand} ${p.model}`} onClick={() => setViewingPrice(p)}><EyeIcon /></button><button type="button" className="icon-button" title="Editar precio" aria-label={`Editar precio de ${p.brand} ${p.model}`} onClick={() => editPrice(p)}><PencilIcon /></button></div></td></tr>)}</tbody></table>{visiblePrices.length === 0 && <Empty text="No hay precios que coincidan con la búsqueda." />}</div>
           {visiblePrices.length > 0 && <div className="pagination" aria-label="Paginación de precios"><button type="button" className="button button-quiet" disabled={pricePage === 1} onClick={() => setPricePage(page => Math.max(1, page - 1))}>← Anterior</button><span>Página <strong>{pricePage}</strong> de {totalPricePages}</span><button type="button" className="button button-quiet" disabled={pricePage === totalPricePages} onClick={() => setPricePage(page => Math.min(totalPricePages, page + 1))}>Siguiente →</button></div>}
         </> : <Empty text="Aún no hay precios referenciales registrados." />}
-        <form id="price-editor" className="price-form" onSubmit={savePrice}><div className="price-form-heading"><div><span className="eyebrow">GESTIÓN DE PRECIOS</span><h3>Registrar precio referencial</h3></div></div><div className="form-grid four-col"><label className="check-label"><input type="checkbox" checked={newDevice} onChange={e => { setNewDevice(e.target.checked); if (e.target.checked) { setBrand(''); setModel(''); setPriceValue('') } }} /> Registrar un modelo nuevo</label>
-          {newDevice ? <><label>Marca<input required maxLength="80" value={brand} onChange={e => setBrand(e.target.value)} placeholder="Samsung" /></label><label>Modelo exacto<input required maxLength="120" value={model} onChange={e => setModel(e.target.value)} placeholder="Galaxy S23 Ultra" /></label></> : <label>Teléfono<select value={priceDevice} onChange={e => setPriceDevice(e.target.value)}>{devices.map(d => <option key={`${d.brand}-${d.model}`} value={`${d.brand}|${d.model}`}>{d.brand} {d.model}</option>)}</select></label>}
-          <label>Reparación<select required value={repairCode} onChange={e => setRepairCode(e.target.value)}>{services.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label><label>Precio referencial (S/)<input required type="number" min="0" max="99999999.99" step="0.01" value={priceValue} onChange={e => setPriceValue(e.target.value)} placeholder="0.00" /></label><button className="button button-primary form-submit">Guardar precio</button>
-        </div></form>
       </section>}
       {section === 'availability' && <section className="card admin-section"><div className="section-heading"><div><span className="eyebrow">AGENDA DEL TALLER</span><h2>Bloquear horario</h2><p>Impide nuevas solicitudes en el intervalo; no cambia citas existentes.</p></div></div>
         <form className="block-form" onSubmit={createBlock}><label>Fecha<input required type="date" min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })} value={blockDate} onChange={e => setBlockDate(e.target.value)} /></label><label>Desde<input required type="time" value={blockStart} onChange={e => setBlockStart(e.target.value)} /></label><label>Hasta<input required type="time" value={blockEnd} onChange={e => setBlockEnd(e.target.value)} /></label><label>Motivo<input maxLength="240" value={blockReason} onChange={e => setBlockReason(e.target.value)} /></label><button className="button button-primary">Bloquear horario</button></form>
@@ -144,8 +154,24 @@ function AdminView({ account, accountToken, onAccountLogout, onUserChanged }) {
       </section>}
       {section === 'users' && <UserManagement headers={headers} onUserChanged={onUserChanged} />}
     </>}
+    {creatingPrice && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeCreatePrice() }}>
+      <div className="price-modal price-create-modal" role="dialog" aria-modal="true" aria-labelledby="price-create-title">
+        <div className="price-modal-heading"><div><span className="eyebrow">CATÁLOGO DEL TALLER</span><h2 id="price-create-title">Agregar nuevo servicio</h2><p className="modal-subtitle">Registra un precio referencial para un modelo y una reparación.</p></div><button type="button" className="icon-button" title="Cerrar" aria-label="Cerrar" onClick={closeCreatePrice}><CloseIcon /></button></div>
+        <form className="modal-form" onSubmit={savePrice}>
+          <label className="check-label"><input type="checkbox" checked={newDevice} onChange={e => { setNewDevice(e.target.checked); setPriceValue(''); if (e.target.checked) { setBrand(''); setModel('') } }} /> Registrar un modelo nuevo</label>
+          <div className="modal-form-grid">
+            {newDevice ? <><label>Marca<input required maxLength="80" value={brand} onChange={e => setBrand(e.target.value)} placeholder="Samsung" /></label><label>Modelo exacto<input required maxLength="120" value={model} onChange={e => setModel(e.target.value)} placeholder="Galaxy S23 Ultra" /></label></> : <label className="modal-field-wide">Teléfono<select required value={priceDevice} onChange={e => { setPriceDevice(e.target.value); setPriceValue('') }}>{devices.map(d => <option key={`${d.brand}-${d.model}`} value={`${d.brand}|${d.model}`}>{d.brand} {d.model}</option>)}</select></label>}
+            <label>Reparación<select required value={repairCode} onChange={e => { setRepairCode(e.target.value); setPriceValue('') }}>{services.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
+            <label>Precio referencial (S/)<input required type="number" min="0" max="99999999.99" step="0.01" value={priceValue} onChange={e => setPriceValue(e.target.value)} placeholder="0.00" /></label>
+          </div>
+          {existingPrice && <p className="price-duplicate-note">Este servicio ya tiene un precio. Usa el lápiz del listado para editarlo.</p>}
+          {priceError && <p className="error-banner" role="alert">{priceError}</p>}
+          <div className="price-modal-actions"><button type="button" className="button button-quiet" onClick={closeCreatePrice}>Cancelar</button><button className="button button-primary" type="submit" disabled={Boolean(existingPrice)}>Guardar servicio</button></div>
+        </form>
+      </div>
+    </div>}
     {viewingPrice && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setViewingPrice(null) }}><div className="price-modal" role="dialog" aria-modal="true" aria-labelledby="price-detail-title"><div className="price-modal-heading"><div><span className="eyebrow">DETALLE DEL PRECIO</span><h2 id="price-detail-title">{viewingPrice.brand} {viewingPrice.model}</h2></div><button type="button" className="icon-button" title="Cerrar detalle" aria-label="Cerrar detalle" onClick={() => setViewingPrice(null)}><CloseIcon /></button></div><dl className="price-detail-list"><div><dt>Reparación</dt><dd>{viewingPrice.repair_name}</dd></div><div><dt>Precio referencial</dt><dd className="price-detail-amount">S/ {Number(viewingPrice.price).toFixed(2)}</dd></div><div><dt>Origen / fecha</dt><dd>{viewingPrice.verified_on === 'SIMULADO' ? 'Precio de prueba' : viewingPrice.verified_on}</dd></div><div><dt>Moneda</dt><dd>{viewingPrice.currency || 'PEN'}</dd></div></dl><div className="price-modal-actions"><button type="button" className="button button-quiet" onClick={() => setViewingPrice(null)}>Cerrar</button><button type="button" className="button button-primary" onClick={() => editPrice(viewingPrice)}><PencilIcon /> Editar precio</button></div></div></div>}
-    {editingPrice && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) cancelEdit() }}><div className="price-modal price-editor-modal" role="dialog" aria-modal="true" aria-labelledby="price-edit-title"><div className="price-modal-heading"><div><span className="eyebrow">EDITAR REGISTRO</span><h2 id="price-edit-title">Editar precio referencial</h2><p className="modal-subtitle">{editingPrice.brand} {editingPrice.model}</p></div><button type="button" className="icon-button" title="Cerrar editor" aria-label="Cerrar editor" onClick={cancelEdit}><CloseIcon /></button></div><form className="modal-form" onSubmit={savePrice}><div className="modal-form-grid"><label>Marca<input value={brand} readOnly /></label><label>Modelo<input value={model} readOnly /></label><label>Reparación<input value={editingPrice.repair_name} readOnly /></label><label>Precio referencial (S/)<input required type="number" min="0" max="99999999.99" step="0.01" value={priceValue} onChange={e => setPriceValue(e.target.value)} /></label></div><div className="price-modal-actions"><button type="button" className="button button-quiet" onClick={cancelEdit}>Cancelar</button><button className="button button-primary"><PencilIcon /> Guardar cambios</button></div></form></div></div>}
+    {editingPrice && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) cancelEdit() }}><div className="price-modal price-editor-modal" role="dialog" aria-modal="true" aria-labelledby="price-edit-title"><div className="price-modal-heading"><div><span className="eyebrow">EDITAR REGISTRO</span><h2 id="price-edit-title">Editar precio referencial</h2><p className="modal-subtitle">{editingPrice.brand} {editingPrice.model}</p></div><button type="button" className="icon-button" title="Cerrar editor" aria-label="Cerrar editor" onClick={cancelEdit}><CloseIcon /></button></div><form className="modal-form" onSubmit={savePrice}><div className="modal-form-grid"><label>Marca<input value={brand} readOnly /></label><label>Modelo<input value={model} readOnly /></label><label>Reparación<input value={editingPrice.repair_name} readOnly /></label><label>Precio referencial (S/)<input required type="number" min="0" max="99999999.99" step="0.01" value={priceValue} onChange={e => setPriceValue(e.target.value)} /></label></div>{priceError && <p className="error-banner" role="alert">{priceError}</p>}<div className="price-modal-actions"><button type="button" className="button button-quiet" onClick={cancelEdit}>Cancelar</button><button className="button button-primary"><PencilIcon /> Guardar cambios</button></div></form></div></div>}
   </section>
 }
 

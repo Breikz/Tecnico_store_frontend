@@ -22,8 +22,7 @@ export default function MyAppointments({ token, refreshKey }) {
   }, [refresh, refreshKey])
 
   return <section className="my-appointments card">
-    <div className="section-heading"><div><span className="eyebrow">MI CUENTA</span><h1>Mis citas</h1><p>Consulta las solicitudes hechas mientras tenías tu sesión iniciada.</p></div>
-      <button className="button button-quiet" type="button" onClick={refresh}>↻ Actualizar</button></div>
+    <div className="section-heading"><div><span className="eyebrow">MI CUENTA</span><h1>Mis citas</h1><p>Consulta las solicitudes hechas mientras tenías tu sesión iniciada.</p></div></div>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {loading ? <p>Cargando tus citas…</p> : items.length === 0 ? <p>Aún no tienes citas vinculadas a tu cuenta.</p> :
       <div className="my-appointments-list">{items.map(item => <article className="my-appointment" key={item.id}>
