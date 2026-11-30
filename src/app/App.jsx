@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../services/api.js'
 import ClientView from '../features/chat/ClientView.jsx'
 import TechnicianView from '../features/technician/TechnicianView.jsx'
 import AdminView from '../features/admin/AdminView.jsx'
+import MyAppointments from '../features/chat/MyAppointments.jsx'
+import AccountDialog from '../components/auth/AccountDialog.jsx'
 
 const tabs = [
   { id: 'client', label: 'Cotizar reparación', icon: '✳' },
@@ -36,6 +38,58 @@ export default function App() {
   const [apiOnline, setApiOnline] = useState(null)
   const [startupTimedOut, setStartupTimedOut] = useState(false)
   const [retryNumber, setRetryNumber] = useState(0)
+  const [token, setToken] = useState(() => sessionStorage.getItem('tecfast_client_session') || '')
+  const [account, setAccount] = useState(null)
+  const [loginMode, setLoginMode] = useState(null)
+  const [pendingClaim, setPendingClaim] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('tecfast_pending_claim') || 'null') } catch { return null }
+  })
+  const [claimStatus, setClaimStatus] = useState('')
+  const claimInFlight = useRef(false)
+
+  const handleGuestBooking = useCallback(claim => {
+    sessionStorage.setItem('tecfast_pending_claim', JSON.stringify(claim))
+    setPendingClaim(claim)
+    setClaimStatus('')
+  }, [])
+
+  const handleLogin = useCallback(session => {
+    sessionStorage.setItem('tecfast_client_session', session.token)
+    setToken(session.token)
+    setAccount(session.user)
+    setLoginMode(null)
+  }, [])
+
+  useEffect(() => {
+    if (!account || !token || !pendingClaim || claimInFlight.current) return
+    claimInFlight.current = true
+    let active = true
+    async function linkAppointment() {
+      try {
+        await api('/api/me/appointments/claim', {
+          method: 'POST', headers: { Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ appointment_id: pendingClaim.appointmentId, claim_token: pendingClaim.claimToken }),
+        })
+        if (active) setClaimStatus('Tu cita quedó vinculada a tu cuenta. Ya puedes seguir su estado en Mis citas.')
+      } catch {
+        if (active) setClaimStatus('Tu cuenta está lista, pero no se pudo vincular la cita. Conserva el número de solicitud y contacta al taller.')
+      } finally {
+        if (active) {
+          sessionStorage.removeItem('tecfast_pending_claim')
+          setPendingClaim(null)
+        }
+        claimInFlight.current = false
+      }
+    }
+    linkAppointment()
+    return () => { active = false }
+  }, [account?.id, token, pendingClaim?.appointmentId, pendingClaim?.claimToken])
+
+  async function signOut() {
+    try { await api('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }) } catch { /* Clear local session even when offline. */ }
+    sessionStorage.removeItem('tecfast_client_session')
+    setToken(''); setAccount(null); setPage('client'); setClaimStatus('')
+  }
 
   useEffect(() => {
     let active = true
@@ -65,6 +119,19 @@ export default function App() {
     }
   }, [retryNumber])
 
+  useEffect(() => {
+    if (apiOnline !== true || !token) return
+    let active = true
+    api('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then(user => { if (active) setAccount(user) })
+      .catch(() => {
+        if (!active) return
+        sessionStorage.removeItem('tecfast_client_session')
+        setToken(''); setAccount(null); setPage('client')
+      })
+    return () => { active = false }
+  }, [apiOnline, token])
+
   if (apiOnline !== true) {
     return <ApiStartupScreen timedOut={startupTimedOut} onRetry={() => {
       setApiOnline(null)
@@ -79,19 +146,23 @@ export default function App() {
         <img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" />
       </a>
       <nav className="main-nav" aria-label="Navegación principal">
-        {tabs.map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
+        {[...tabs, ...(account ? [{ id: 'my-appointments', label: 'Mis citas', icon: '▤' }] : [])].map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
           <span className="nav-icon">{item.icon}</span>{item.label}
         </button>)}
       </nav>
+      <div className="account-actions">{account ? <><span className="account-name">{account.name}</span><button className="button button-quiet" type="button" onClick={signOut}>Salir</button></> :
+        <button className="button button-quiet" type="button" onClick={() => setLoginMode('login')}>Iniciar sesión</button>}</div>
       <span className={`api-status ${apiOnline === true ? 'online' : apiOnline === false ? 'offline' : ''}`}>
         <i />{apiOnline === true ? 'Servicio conectado' : apiOnline === false ? 'API desconectada' : 'Conectando…'}
       </span>
     </header>
     <main className="main-content">
-      {page === 'client' && <ClientView />}
+      {page === 'client' && <ClientView account={account} token={token} pendingClaim={pendingClaim} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} claimStatus={claimStatus} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
+      {page === 'my-appointments' && account && <MyAppointments token={token} refreshKey={claimStatus} />}
       {page === 'staff' && <TechnicianView />}
       {page === 'admin' && <AdminView />}
     </main>
     <footer className="footer"><img src="/tecfast-logo.svg" alt="TecFast · Reparación móvil" /><span>Precios sujetos a diagnóstico del técnico</span></footer>
+    {loginMode && <AccountDialog initialMode={loginMode} onClose={() => setLoginMode(null)} onLogin={handleLogin} />}
   </div>
 }

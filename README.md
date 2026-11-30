@@ -24,6 +24,7 @@ Cada vista de negocio está aislada en `features/`; `app/App.jsx` solo controla 
 ```powershell
 npm ci
 $env:VITE_API_URL="http://localhost:8000"
+$env:VITE_GOOGLE_CLIENT_ID="925921163479-s4j855g8ql34pbt3dnqd663r5gfuvnnf.apps.googleusercontent.com"
 npm run dev
 ```
 
@@ -43,7 +44,12 @@ Vercel publica `dist/`. El backend de Render puede tardar unos segundos en despe
 Importa este repositorio como un proyecto Vercel. Vercel detectará Vite y usará `npm run build`, publicando `dist/`. Configura esta variable de entorno en Production, Preview y Development:
 
 ```text
-VITE_API_URL=https://tecfast-api.onrender.com
+VITE_API_URL=https://tecfast-api-5n76.onrender.com
+VITE_GOOGLE_CLIENT_ID=925921163479-s4j855g8ql34pbt3dnqd663r5gfuvnnf.apps.googleusercontent.com
 ```
 
 Después de desplegar, copia la URL de Vercel en `FRONTEND_ORIGIN` dentro del servicio del backend en Render para permitir las llamadas CORS.
+
+Configura el mismo ID como `GOOGLE_CLIENT_ID` en Render. En Google Cloud, añade `http://localhost:5173` y `https://fastectecfrontend.vercel.app` como orígenes de JavaScript autorizados. Esta integración usa el botón de Google con callback en el navegador; no necesita URI de redirección. El chat sigue siendo público. Solo aparecen en «Mis citas» las reservas solicitadas mientras la cuenta estaba abierta.
+
+El diálogo de cuenta también permite crear una cuenta con correo y contraseña o entrar con ella, sin necesidad de tener una cita. Tras una reserva como invitado, la pantalla ofrece registrarse o entrar; al hacerlo vincula esa reserva mediante un token de un solo uso. La cuenta muestra sus citas al volver a iniciar sesión. Aún no se envían correos automáticos ni se ofrece recuperación de contraseña.
