@@ -16,6 +16,9 @@
 .workspace-shortcut strong { font: 700 17px Manrope, sans-serif; }
 .workspace-shortcut small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .workspace-shortcut i { position: absolute; right: 20px; top: 20px; color: var(--blue); font-size: 19px; font-style: normal; }
+.assignment-unassigned { color: var(--muted); font-style: italic; }
+.technician-workspace .decision-actions { flex-wrap: wrap; justify-content: flex-end; }
+.technician-workspace .decision-actions .button { white-space: nowrap; }
 
 .theme-dark .workspace-tabs { background: #151e2b; border-color: #2a3748; }
 .theme-dark .workspace-tab.active { color: #e9f5fd; background: #203c52; }
