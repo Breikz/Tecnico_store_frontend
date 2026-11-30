@@ -1,6 +1,6 @@
 # Frontend React
 
-Interfaz React 19 con Vite. Incluye cotización para clientes y paneles de técnico y administración.
+Interfaz React 19 con Vite y Tailwind CSS 4. Incluye cotización para clientes y paneles de técnico y administración.
 
 ## Organización del código
 
@@ -20,6 +20,8 @@ src/
 ```
 
 Cada vista de negocio está aislada en `features/`; `app/App.jsx` solo controla navegación y estado de conexión. Los componentes compartidos no hacen llamadas a la API y el cliente HTTP está centralizado en `services/api.js`.
+
+Tailwind se integra mediante el plugin de Vite. `src/styles.css` define el orden de las capas: los estilos existentes van en `base` y `components`, y las utilidades de Tailwind se aplican al final. Se omite Preflight durante la migración para conservar los estilos actuales de formularios y tipografía. Las nuevas clases de estructura ya se usan en el chat y los paneles de administración y técnico.
 
 ```powershell
 npm ci

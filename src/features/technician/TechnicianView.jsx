@@ -95,9 +95,9 @@ function StaffView({ account, accountToken, onAccountLogout }) {
   const mineNoService = mine.filter(a => a.status === 'no_service')
   const myShare = mineCompleted.reduce((sum, a) => sum + Number(a.technician_share || 0), 0)
 
-  return <section className="dashboard-view technician-workspace">
+  return <section className="dashboard-view technician-workspace flex flex-col gap-5">
     <PageHeading eyebrow="ÁREA TÉCNICA" title="Solicitudes del taller" description="Toma una solicitud disponible y confirma su horario desde tus solicitudes." icon="⌁" />
-    <nav className="workspace-tabs" aria-label="Secciones del técnico">
+    <nav className="workspace-tabs flex flex-nowrap gap-2 overflow-x-auto min-[621px]:flex-wrap min-[621px]:overflow-visible" aria-label="Secciones del técnico">
       {[
         ['available', 'Disponibles', available.length],
         ['mine', 'Mis solicitudes', minePending.length],
@@ -118,7 +118,7 @@ function StaffView({ account, accountToken, onAccountLogout }) {
     </section>}
 
     {section === 'services' && <>
-      <div className="metric-grid"><Metric label="Servicios por cerrar" value={mineConfirmed.length} icon="◷" /><Metric label="Servicios cerrados" value={mineCompleted.length} icon="✓" /><Metric label="Mi parte acumulada (30 %)" value={money(myShare)} icon="S/" /></div>
+      <div className="metric-grid grid grid-cols-1 gap-[9px] min-[621px]:grid-cols-3 min-[621px]:gap-[15px]"><Metric label="Servicios por cerrar" value={mineConfirmed.length} icon="◷" /><Metric label="Servicios cerrados" value={mineCompleted.length} icon="✓" /><Metric label="Mi parte acumulada (30 %)" value={money(myShare)} icon="S/" /></div>
       <section className="card decision-card"><div className="section-heading"><div><span className="eyebrow">SERVICIOS CONFIRMADOS</span><h2>Registrar servicio realizado</h2><p>Indica el precio final y el detalle cuando termines el trabajo. Solo entonces se sumará a los ingresos.</p></div></div>
         {loading ? <Loading /> : mineConfirmed.length === 0 ? <Empty text="No tienes citas confirmadas pendientes de cierre." /> : <div className="decision-list">{mineConfirmed.map(a => <article className="decision-item" key={a.id}><div className="decision-info"><span className="appointment-id">CITA #{a.id}</span><h3>{a.customer_name}</h3><p>{a.brand} {a.model} · {a.issue}</p><small>{showDate(a.scheduled_at)}</small></div><div className="decision-actions"><button className="button button-primary" type="button" onClick={() => openServiceClose(a)}>Registrar precio final</button><button className="button button-quiet" type="button" onClick={() => openServiceClose(a, 'no-service')}>Sin reparación</button></div></article>)}</div>}
       </section>
@@ -142,7 +142,7 @@ function StaffView({ account, accountToken, onAccountLogout }) {
     </section>}
 
     {section === 'agenda' && <>
-      <div className="metric-grid"><Metric label="Solicitudes a mi cargo" value={mine.length} icon="▤" /><Metric label="Pendientes de decisión" value={minePending.length} icon="◷" /><Metric label="Horarios confirmados" value={mine.filter(a => a.status === 'confirmed').length} icon="✓" /></div>
+      <div className="metric-grid grid grid-cols-1 gap-[9px] min-[621px]:grid-cols-3 min-[621px]:gap-[15px]"><Metric label="Solicitudes a mi cargo" value={mine.length} icon="▤" /><Metric label="Pendientes de decisión" value={minePending.length} icon="◷" /><Metric label="Horarios confirmados" value={mine.filter(a => a.status === 'confirmed').length} icon="✓" /></div>
       <section className="card table-card"><div className="section-heading"><div><span className="eyebrow">MI AGENDA</span><h2>Citas que tomé</h2><p>Historial y estado de las solicitudes que están a tu cargo.</p></div></div>
         {loading ? <Loading /> : mine.length === 0 ? <Empty text="Aún no has tomado solicitudes." /> : <div className="table-scroll"><table><thead><tr><th>Cita</th><th>Fecha y hora</th><th>Estado</th><th>Cliente</th><th>Celular</th><th>Equipo y reparación</th><th>Precio final</th></tr></thead><tbody>{mine.map(a => <tr key={a.id}><td>#{a.id}</td><td>{showDate(a.scheduled_at)}</td><td><Status value={a.status} /></td><td>{a.customer_name}</td><td>{a.customer_phone}</td><td>{a.brand} {a.model}<small>{a.issue}</small></td><td>{a.final_price == null ? 'Pendiente' : money(a.final_price)}</td></tr>)}</tbody></table></div>}
       </section>
