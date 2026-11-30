@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api.js'
 import PageHeading from '../../components/common/PageHeading.jsx'
+import { useFeedback } from '../../components/common/FeedbackPopup.jsx'
 
-function ClientView() {
-  const [messages, setMessages] = useState([{ role: 'assistant', content: '¡Hola! Cuéntame qué le ocurre a tu celular. Si sabes la marca y el modelo, inclúyelos para consultar un precio referencial de mercado.' }])
+const welcomeMessage = '¡Hola! Cuéntame qué le ocurre a tu celular. Si sabes la marca y el modelo, inclúyelos para consultar un precio referencial de mercado. Si gustas, puedes iniciar sesión para seguir las citas que solicites con tu cuenta.'
+
+function ClientView({ account, token, onSignIn, onGuestBooking, onClearClaimStatus, onShowAppointments }) {
+  const feedback = useFeedback()
+  const [messages, setMessages] = useState([{ role: 'assistant', content: welcomeMessage }])
   const [caseMessages, setCaseMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -15,6 +19,7 @@ function ClientView() {
   const [bookingDone, setBookingDone] = useState(null)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
   const [date, setDate] = useState('')
   const [time, setTime] = useState('09:00')
   const listRef = useRef(null)
@@ -22,12 +27,13 @@ function ClientView() {
   const showSuggestions = !quote && !booking && !busy && (messages.length === 1 ||
     (chatStatus === 'needs_details' && /síntoma|qué parte|qué le ocurre|describir|falla/i.test(lastAssistantMessage)))
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }) }, [messages, busy])
+  useEffect(() => { if (account?.name) setName(current => current || account.name) }, [account])
 
   async function send(event, suggestedText = null) {
     event?.preventDefault()
     const content = (suggestedText ?? draft).trim()
     if (!content || busy) return
-    setDraft(''); setError(''); setBookingDone(null)
+    setDraft(''); setError(''); setBookingDone(null); onClearClaimStatus()
     const isAppointmentAsk = quote && /\b(cita|agendar|reservar|solicitar cita)\b/i.test(content)
     setMessages(current => [...current, { role: 'user', content }])
     if (isAppointmentAsk) {
@@ -60,39 +66,43 @@ function ClientView() {
     if (local <= new Date()) return setError('Elige una fecha y hora futuras.')
     setBusy(true)
     try {
-      const appointment = await api('/api/appointments', { method: 'POST', body: JSON.stringify({
+      const appointment = await api('/api/appointments', { method: 'POST', headers: account ? { Authorization: `Bearer ${token}` } : {}, body: JSON.stringify({
         quote_id: quote.quote_id, customer_name: name.trim(), customer_phone: phone.trim(),
+        ...(!account ? { customer_email: email.trim() } : {}),
         brand: quote.brand, model: quote.model, issue: quote.issue_name || quote.issue_code || 'Diagnóstico técnico',
         scheduled_at: local.toISOString(), notes: 'Solicitud enviada por el cliente; pendiente de confirmación del taller.',
       }) })
+      if (!account && appointment.claim_token) onGuestBooking({ appointmentId: appointment.id, claimToken: appointment.claim_token })
       const confirmation = `Registré tu solicitud de cita #${appointment.id} para el ${new Date(appointment.scheduled_at).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })}. Quedará pendiente hasta que el técnico confirme el horario.`
       setBookingDone(confirmation); setMessages(current => [...current, { role: 'assistant', content: confirmation }]); setBooking(false)
+      feedback.success(confirmation, account ? { actionLabel: 'Ver mis citas', onAction: onShowAppointments } : {})
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
 
-  return <div className="client-layout">
-    <section className="chat-panel card">
-      <div className="chat-header"><PageHeading eyebrow="COTIZACIÓN EN LÍNEA" title="Cuéntanos qué le pasa" description="Te orientamos con un precio referencial de mercado para tu modelo." icon="✳" />
-        <button className="button button-quiet" disabled={busy} onClick={() => { setMessages([{ role: 'assistant', content: '¡Hola! Cuéntame qué le ocurre a tu celular. Si sabes la marca y el modelo, inclúyelos para consultar un precio referencial de mercado.' }]); setCaseMessages([]); setQuote(null); setChatStatus(''); setDevice(null); setBooking(false); setBookingDone(null); setName(''); setPhone(''); setDate(''); setTime('09:00'); setError('') }}>Nueva consulta</button>
+  return <div className="client-layout grid grid-cols-1 items-start gap-[23px] min-[901px]:grid-cols-[minmax(0,1fr)_305px]">
+    <section className="chat-panel card flex flex-col min-w-0">
+      <div className="chat-header flex flex-col items-start justify-between gap-5 min-[621px]:flex-row"><PageHeading eyebrow="COTIZACIÓN EN LÍNEA" title="Cuéntanos qué le pasa" description="Te orientamos con un precio referencial de mercado para tu modelo." icon="✳" />
+        <button className="button button-quiet" disabled={busy} onClick={() => { setMessages([{ role: 'assistant', content: welcomeMessage }]); setCaseMessages([]); setQuote(null); setChatStatus(''); setDevice(null); setBooking(false); setBookingDone(null); setName(account?.name || ''); setPhone(''); setEmail(''); setDate(''); setTime('09:00'); setError(''); onClearClaimStatus() }}>Nueva consulta</button>
       </div>
-      <div className="message-list" ref={listRef}>
+      {!account && <div className="account-invitation"><p>¿Quieres seguir tus citas? Inicia sesión o crea una cuenta. También puedes continuar como invitado.</p><button className="button button-quiet" type="button" onClick={() => onSignIn('login')}>Entrar o registrarme</button></div>}
+      <div className="message-list flex flex-1 flex-col gap-5 overflow-y-auto" ref={listRef}>
         {messages.map((message, index) => <div key={index} className={`message-row ${message.role}`}>
           <span className={`avatar ${message.role}`}>{message.role === 'assistant' ? 'T' : 'Tú'}</span>
           <div className="message-bubble"><p>{message.content}</p></div>
         </div>)}
         {busy && <div className="message-row assistant" aria-label="TecFast está respondiendo"><span className="avatar assistant">T</span><div className="message-bubble typing"><i/><i/><i/></div></div>}
       </div>
-      {showSuggestions && <div className="chat-suggestions" aria-label="Opciones de falla">
+      {showSuggestions && <div className="chat-suggestions flex flex-wrap items-center gap-[7px]" aria-label="Opciones de falla">
         <span>O puedes elegir:</span>{['Pantalla rota', 'No carga', 'Batería', 'Cámara', 'No enciende', 'Se mojó'].map(option => <button key={option} type="button" onClick={() => send(null, option)}>{option}</button>)}
       </div>}
-      {quote && !booking && <div className="quote-actions"><div className="quote-summary"><span className="quote-check">✓</span><div><strong>{quote.status === 'estimate' ? 'Cotización orientativa lista' : 'Revisión técnica requerida'}</strong><small>{quote.brand || 'Equipo por identificar'} {quote.model || ''} · {quote.issue_name || 'Reparación'}</small>{quote.is_simulated && <em className="sample-price-note">PRECIO FICTICIO · SOLO PARA PRUEBAS</em>}</div>{quote.min_price != null && <b>S/ {Number(quote.min_price).toFixed(2)}</b>}</div><button className="button button-primary" onClick={() => setBooking(true)}>Solicitar una cita <span>→</span></button></div>}
+      {quote && !booking && <div className="quote-actions grid grid-cols-1 items-center gap-3 min-[621px]:grid-cols-[1fr_auto]"><div className="quote-summary"><span className="quote-check">✓</span><div><strong>{quote.status === 'estimate' ? 'Cotización orientativa lista' : 'Revisión técnica requerida'}</strong><small>{quote.brand || 'Equipo por identificar'} {quote.model || ''} · {quote.issue_name || 'Reparación'}</small>{quote.is_simulated && <em className="sample-price-note">PRECIO FICTICIO · SOLO PARA PRUEBAS</em>}</div>{quote.min_price != null && <b>S/ {Number(quote.min_price).toFixed(2)}</b>}</div><button className="button button-primary" onClick={() => setBooking(true)}>Solicitar una cita <span>→</span></button></div>}
       {booking && <form className="booking-form" onSubmit={submitBooking}>
-        <div className="booking-title"><div><span className="eyebrow">SIGUIENTE PASO</span><h2>Solicitar una cita</h2><p>El taller confirmará la disponibilidad del horario.</p></div><button type="button" className="icon-button" aria-label="Cerrar" onClick={() => setBooking(false)}>×</button></div>
-        <div className="form-grid"><label>Nombre<input required minLength="2" maxLength="120" value={name} onChange={e => setName(e.target.value)} placeholder="Tu nombre" /></label><label>Celular<input required minLength="7" maxLength="30" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Tu número de celular" /></label><label>Fecha preferida<input required type="date" min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })} value={date} onChange={e => setDate(e.target.value)} /></label><label>Hora preferida<input required type="time" value={time} onChange={e => setTime(e.target.value)} /></label></div>
+        <div className="booking-title flex items-start justify-between"><div><span className="eyebrow">SIGUIENTE PASO</span><h2>Solicitar una cita</h2><p>El taller confirmará la disponibilidad del horario.</p></div><button type="button" className="icon-button" aria-label="Cerrar" onClick={() => setBooking(false)}>×</button></div>
+        <div className="form-grid grid grid-cols-1 gap-[13px] min-[621px]:grid-cols-2"><label>Nombre<input required minLength="2" maxLength="120" value={name} onChange={e => setName(e.target.value)} placeholder="Tu nombre" /></label><label>Celular<input required minLength="7" maxLength="30" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Tu número de celular" /></label>{!account && <label>Correo para recibir avisos<input required type="email" maxLength="320" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="tu@correo.com" /></label>}<label>Fecha preferida<input required type="date" min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })} value={date} onChange={e => setDate(e.target.value)} /></label><label>Hora preferida<input required type="time" value={time} onChange={e => setTime(e.target.value)} /></label></div>
         <button disabled={busy} className="button button-primary" type="submit">{busy ? 'Enviando…' : 'Enviar solicitud'}</button>
       </form>}
-      {bookingDone && <div className="success-banner">✓ {bookingDone}</div>}
+      {bookingDone && !account && <div className="post-booking-account"><div><strong>¿Quieres registrarte?</strong><p>Crea una cuenta para estar pendiente de los cambios de esta cita. La vincularemos al terminar el registro.</p></div><div className="post-booking-actions"><button className="button button-primary" type="button" onClick={() => onSignIn('register')}>Crear cuenta</button><button className="button button-quiet" type="button" onClick={() => onSignIn('login')}>Ya tengo cuenta</button></div></div>}
       {error && <div className="error-banner">{error}</div>}
       <form className="composer" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} disabled={busy || booking} maxLength="2000" placeholder={booking ? 'Completa el formulario para continuar…' : 'Escribe qué le sucede a tu celular…'} /><button type="submit" aria-label="Enviar" disabled={!draft.trim() || busy || booking}>↑</button></form>
       <p className="privacy-note">No envíes contraseñas, códigos de desbloqueo ni información privada.</p>
