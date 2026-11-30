@@ -1,6 +1,7 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '')).replace(/\/$/, '')
 
 export async function api(path, { headers = {}, ...options } = {}) {
+  if (!API_URL) throw new Error('VITE_API_URL no está configurada para este despliegue.')
   let response
   try {
     response = await fetch(`${API_URL}${path}`, {

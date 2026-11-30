@@ -32,10 +32,12 @@ npm run dev
 
 Abre `http://localhost:5173`. La API ASP.NET Core debe estar iniciada en el puerto 8000.
 
-Para generar el sitio estático que se despliega en Vercel:
+Para generar el sitio estático que se despliega en Vercel, define antes las dos variables públicas de compilación. La compilación de producción falla si falta alguna, si la URL de la API no usa HTTPS o si incluye una ruta:
 
 ```powershell
 npm ci
+$env:VITE_API_URL="https://tecfast-api-5n76.onrender.com"
+$env:VITE_GOOGLE_CLIENT_ID="925921163479-s4j855g8ql34pbt3dnqd663r5gfuvnnf.apps.googleusercontent.com"
 npm run build
 ```
 
@@ -51,6 +53,10 @@ VITE_GOOGLE_CLIENT_ID=925921163479-s4j855g8ql34pbt3dnqd663r5gfuvnnf.apps.googleu
 ```
 
 Después de desplegar, copia la URL de Vercel en `FRONTEND_ORIGIN` dentro del servicio del backend en Render para permitir las llamadas CORS.
+
+En producción, la aplicación no intenta conectarse al `localhost` del visitante si falta `VITE_API_URL`. Configura en Vercel **Production** y **Preview** las dos variables anteriores antes de construir. Las variables `VITE_` quedan incluidas en el JavaScript público: nunca pongas allí `DATABASE_URL`, `BREVO_API_KEY`, `RESET_CODE_SECRET`, `ADMIN_TOKEN` ni `REMINDER_JOB_TOKEN`. Para probar una URL Preview, agrega su origen HTTPS explícitamente a `FRONTEND_ORIGIN` en Render o usa un backend de pruebas con base separada. La respuesta de Vercel incorpora encabezados de protección contra incrustación, tipos MIME incorrectos y permisos de cámara, micrófono y ubicación.
+
+La CI ejecuta `npm ci`, `npm test`, `npm audit --audit-level=high` y la compilación de producción en cada push a `release/*`, `develop` o `main` y en PR hacia `develop` o `main`. Usa valores públicos para verificar la compilación; no sustituye las variables configuradas en Vercel. Antes de fusionar la release a `main`, comprueba `VITE_API_URL` y `VITE_GOOGLE_CLIENT_ID` en Vercel Production y que coincidan con el backend. Vercel despliega desde `main` una vez fusionada la release.
 
 Configura el mismo ID como `GOOGLE_CLIENT_ID` en Render. En Google Cloud, añade `http://localhost:5173` y `https://fastectecfrontend.vercel.app` como orígenes de JavaScript autorizados. Esta integración usa el botón de Google con callback en el navegador; no necesita URI de redirección. El chat sigue siendo público. Solo aparecen en «Mis citas» las reservas solicitadas mientras la cuenta estaba abierta.
 
