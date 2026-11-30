@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api.js'
 import PageHeading from '../../components/common/PageHeading.jsx'
 
-function ClientView() {
-  const [messages, setMessages] = useState([{ role: 'assistant', content: '¡Hola! Cuéntame qué le ocurre a tu celular. Si sabes la marca y el modelo, inclúyelos para consultar un precio referencial de mercado.' }])
+const welcomeMessage = '¡Hola! Cuéntame qué le ocurre a tu celular. Si sabes la marca y el modelo, inclúyelos para consultar un precio referencial de mercado. Si gustas, puedes iniciar sesión para seguir las citas que solicites con tu cuenta.'
+
+function ClientView({ account, token, onSignIn, onShowAppointments }) {
+  const [messages, setMessages] = useState([{ role: 'assistant', content: welcomeMessage }])
   const [caseMessages, setCaseMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -22,6 +24,7 @@ function ClientView() {
   const showSuggestions = !quote && !booking && !busy && (messages.length === 1 ||
     (chatStatus === 'needs_details' && /síntoma|qué parte|qué le ocurre|describir|falla/i.test(lastAssistantMessage)))
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }) }, [messages, busy])
+  useEffect(() => { if (account?.name) setName(current => current || account.name) }, [account])
 
   async function send(event, suggestedText = null) {
     event?.preventDefault()
@@ -60,7 +63,7 @@ function ClientView() {
     if (local <= new Date()) return setError('Elige una fecha y hora futuras.')
     setBusy(true)
     try {
-      const appointment = await api('/api/appointments', { method: 'POST', body: JSON.stringify({
+      const appointment = await api('/api/appointments', { method: 'POST', headers: account ? { Authorization: `Bearer ${token}` } : {}, body: JSON.stringify({
         quote_id: quote.quote_id, customer_name: name.trim(), customer_phone: phone.trim(),
         brand: quote.brand, model: quote.model, issue: quote.issue_name || quote.issue_code || 'Diagnóstico técnico',
         scheduled_at: local.toISOString(), notes: 'Solicitud enviada por el cliente; pendiente de confirmación del taller.',
@@ -74,8 +77,9 @@ function ClientView() {
   return <div className="client-layout">
     <section className="chat-panel card">
       <div className="chat-header"><PageHeading eyebrow="COTIZACIÓN EN LÍNEA" title="Cuéntanos qué le pasa" description="Te orientamos con un precio referencial de mercado para tu modelo." icon="✳" />
-        <button className="button button-quiet" disabled={busy} onClick={() => { setMessages([{ role: 'assistant', content: '¡Hola! Cuéntame qué le ocurre a tu celular. Si sabes la marca y el modelo, inclúyelos para consultar un precio referencial de mercado.' }]); setCaseMessages([]); setQuote(null); setChatStatus(''); setDevice(null); setBooking(false); setBookingDone(null); setName(''); setPhone(''); setDate(''); setTime('09:00'); setError('') }}>Nueva consulta</button>
+        <button className="button button-quiet" disabled={busy} onClick={() => { setMessages([{ role: 'assistant', content: welcomeMessage }]); setCaseMessages([]); setQuote(null); setChatStatus(''); setDevice(null); setBooking(false); setBookingDone(null); setName(account?.name || ''); setPhone(''); setDate(''); setTime('09:00'); setError('') }}>Nueva consulta</button>
       </div>
+      {!account && <div className="account-invitation"><p>¿Quieres seguir tus citas? Inicia sesión antes de solicitarlas. También puedes continuar como invitado.</p><button className="button button-quiet" type="button" onClick={onSignIn}>Iniciar sesión con Google</button></div>}
       <div className="message-list" ref={listRef}>
         {messages.map((message, index) => <div key={index} className={`message-row ${message.role}`}>
           <span className={`avatar ${message.role}`}>{message.role === 'assistant' ? 'T' : 'Tú'}</span>
@@ -92,7 +96,7 @@ function ClientView() {
         <div className="form-grid"><label>Nombre<input required minLength="2" maxLength="120" value={name} onChange={e => setName(e.target.value)} placeholder="Tu nombre" /></label><label>Celular<input required minLength="7" maxLength="30" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Tu número de celular" /></label><label>Fecha preferida<input required type="date" min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })} value={date} onChange={e => setDate(e.target.value)} /></label><label>Hora preferida<input required type="time" value={time} onChange={e => setTime(e.target.value)} /></label></div>
         <button disabled={busy} className="button button-primary" type="submit">{busy ? 'Enviando…' : 'Enviar solicitud'}</button>
       </form>}
-      {bookingDone && <div className="success-banner">✓ {bookingDone}</div>}
+      {bookingDone && <div className="success-banner">✓ {bookingDone}{account && <button className="button button-quiet" type="button" onClick={onShowAppointments}>Ver mis citas</button>}</div>}
       {error && <div className="error-banner">{error}</div>}
       <form className="composer" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} disabled={busy || booking} maxLength="2000" placeholder={booking ? 'Completa el formulario para continuar…' : 'Escribe qué le sucede a tu celular…'} /><button type="submit" aria-label="Enviar" disabled={!draft.trim() || busy || booking}>↑</button></form>
       <p className="privacy-note">No envíes contraseñas, códigos de desbloqueo ni información privada.</p>
