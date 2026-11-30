@@ -21,7 +21,7 @@ src/
 
 Cada vista de negocio está aislada en `features/`; `app/App.jsx` solo controla navegación y estado de conexión. Los componentes compartidos no hacen llamadas a la API y el cliente HTTP está centralizado en `services/api.js`.
 
-Tailwind se integra mediante el plugin de Vite. `src/styles.css` define el orden de las capas: los estilos existentes van en `base` y `components`, y las utilidades de Tailwind se aplican al final. Se omite Preflight durante la migración para conservar los estilos actuales de formularios y tipografía. Las nuevas clases de estructura ya se usan en el chat y los paneles de administración y técnico.
+Tailwind se integra mediante el plugin de Vite. `src/styles.css` define el orden de las capas: los estilos existentes van en `base` y `components`, y las utilidades de Tailwind se aplican al final. Se omite Preflight durante la migración para conservar los estilos actuales de formularios y tipografía. Las clases de estructura se usan en el chat, la cuenta, Mis citas y los paneles de administración y técnico.
 
 ```powershell
 npm ci
@@ -54,6 +54,6 @@ Después de desplegar, copia la URL de Vercel en `FRONTEND_ORIGIN` dentro del se
 
 Configura el mismo ID como `GOOGLE_CLIENT_ID` en Render. En Google Cloud, añade `http://localhost:5173` y `https://fastectecfrontend.vercel.app` como orígenes de JavaScript autorizados. Esta integración usa el botón de Google con callback en el navegador; no necesita URI de redirección. El chat sigue siendo público. Solo aparecen en «Mis citas» las reservas solicitadas mientras la cuenta estaba abierta.
 
-El diálogo de cuenta también permite crear una cuenta con correo y contraseña o entrar con ella, sin necesidad de tener una cita. Tras una reserva como invitado, la pantalla ofrece registrarse o entrar; al hacerlo vincula esa reserva mediante un token de un solo uso. La cuenta muestra sus citas al volver a iniciar sesión. Aún no se envían correos automáticos ni se ofrece recuperación de contraseña.
+El diálogo de cuenta también permite crear una cuenta con correo y contraseña o entrar con ella, sin necesidad de tener una cita. Tras una reserva como invitado, la pantalla ofrece registrarse o entrar; al hacerlo vincula esa reserva mediante un token de un solo uso. La cuenta muestra sus citas al volver a iniciar sesión. «¿Olvidaste tu contraseña?» solicita un enlace por correo para cuentas con contraseña; el enlace abre el formulario de nueva contraseña. El backend envía avisos de cambios de cita mediante Brevo cuando la reserva está vinculada a una cuenta y Render tiene las variables de correo configuradas. La clave de Brevo permanece solo en Render.
 
 Las cuentas empiezan como clientes. Al iniciar sesión, la navegación muestra la sección de Técnico o Administración únicamente si la API devuelve ese rol para la cuenta. Un administrador puede buscar usuarios, cambiar su rol y bloquearlos o desbloquearlos. La interfaz ya no solicita claves compartidas. Para asignar el primer administrador, configura `BOOTSTRAP_ADMIN_EMAIL` en el backend con un correo de Google verificado; los roles restantes se asignan en el panel.

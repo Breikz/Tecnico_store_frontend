@@ -45,16 +45,16 @@ export default function UserManagement({ headers, onUserChanged }) {
 
   const pages = Math.max(1, Math.ceil(data.total / data.page_size))
 
-  return <section className="card admin-section users-section">
+  return <section className="card admin-section users-section flex flex-col gap-[14px]">
     <div className="section-heading"><div><span className="eyebrow">CUENTAS TECFAST</span><h2>Usuarios y permisos</h2><p>Las cuentas nuevas son clientes. Asigna funciones o bloquea el acceso cuando sea necesario.</p></div></div>
-    <form className="users-search" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(query.trim()) }}>
+    <form className="users-search flex flex-col items-stretch gap-3 min-[621px]:flex-row min-[621px]:items-end" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(query.trim()) }}>
       <label>Buscar por nombre o correo<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Nombre o correo" maxLength="100" /></label>
       <button className="button button-quiet" type="submit">Buscar</button>
     </form>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {notice && <p className="success-banner" role="status">{notice}</p>}
     {loading ? <p>Cargando usuarios…</p> : data.items.length === 0 ? <p>No se encontraron usuarios.</p> :
-      <div className="table-scroll"><table><thead><tr><th>Usuario</th><th>Acceso</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+      <div className="table-scroll w-full overflow-x-auto"><table><thead><tr><th>Usuario</th><th>Acceso</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
         {data.items.map(user => <tr key={user.id}>
           <td><strong>{user.name}</strong><small>{user.email}</small></td>
           <td>{user.provider === 'google' ? 'Google' : 'Correo sin verificar'}</td>
