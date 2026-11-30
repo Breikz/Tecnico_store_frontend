@@ -3,7 +3,7 @@ import { api } from '../../services/api.js'
 import { showDate } from '../../utils/appointment.js'
 import StatusBadge from '../../components/common/StatusBadge.jsx'
 
-export default function MyAppointments({ token }) {
+export default function MyAppointments({ token, refreshKey }) {
   const [items, setItems] = useState([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -19,7 +19,7 @@ export default function MyAppointments({ token }) {
     refresh()
     const timer = window.setInterval(refresh, 30000)
     return () => window.clearInterval(timer)
-  }, [refresh])
+  }, [refresh, refreshKey])
 
   return <section className="my-appointments card">
     <div className="section-heading"><div><span className="eyebrow">MI CUENTA</span><h1>Mis citas</h1><p>Consulta las solicitudes hechas mientras tenías tu sesión iniciada.</p></div>
