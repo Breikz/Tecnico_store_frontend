@@ -74,7 +74,13 @@ function ClientView({ account, token, onSignIn, onGuestBooking, onClearClaimStat
       }) })
       if (!account && appointment.claim_token) onGuestBooking({ appointmentId: appointment.id, claimToken: appointment.claim_token })
       const confirmation = `Registré tu solicitud de cita #${appointment.id} para el ${new Date(appointment.scheduled_at).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })}. Quedará pendiente hasta que el técnico confirme el horario.`
-      setBookingDone(confirmation); setMessages(current => [...current, { role: 'assistant', content: confirmation }]); setBooking(false)
+      setQuote(null)
+      setCaseMessages([])
+      setChatStatus('')
+      setDevice(null)
+      setBookingDone(confirmation)
+      setMessages(current => [...current, { role: 'assistant', content: confirmation }])
+      setBooking(false)
       feedback.success(confirmation, account ? { actionLabel: 'Ver mis citas', onAction: onShowAppointments } : {})
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
