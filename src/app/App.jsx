@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../services/api.js'
 import ClientView from '../features/chat/ClientView.jsx'
+import CatalogView from '../features/catalog/CatalogView.jsx'
 import TechnicianView from '../features/technician/TechnicianView.jsx'
 import AdminView from '../features/admin/AdminView.jsx'
 import MyAppointments from '../features/chat/MyAppointments.jsx'
@@ -79,7 +80,7 @@ export default function App() {
   useEffect(() => {
     const allowedPages = account?.role === 'admin' ? ['admin']
       : account?.role === 'staff' ? ['staff']
-        : account?.role === 'client' ? ['client', 'my-appointments', 'faq'] : ['client', 'faq']
+        : account?.role === 'client' ? ['client', 'catalog', 'my-appointments', 'faq'] : ['client', 'catalog', 'faq']
     if (!allowedPages.includes(page)) setPage(rolePage(account?.role))
   }, [account?.role, page])
 
@@ -186,6 +187,7 @@ export default function App() {
         {(account?.role === 'admin' ? [{ id: 'admin', label: 'Panel del taller', icon: '▦' }]
           : account?.role === 'staff' ? [{ id: 'staff', label: 'Área técnica', icon: '⌁' }]
             : [{ id: 'client', label: 'Cotizar reparación', icon: '✳' },
+              { id: 'catalog', label: 'Catálogo y modelos', icon: '☰' },
               { id: 'faq', label: 'Preguntas frecuentes', icon: '?' },
               ...(account?.role === 'client' ? [{ id: 'my-appointments', label: 'Mis citas', icon: '▤' }] : [])]).map(item => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
           <span className="nav-icon">{item.icon}</span>{item.label}
@@ -199,6 +201,7 @@ export default function App() {
     </header>
     <main className="main-content mx-auto flex-1 w-[94vw] min-[621px]:w-[min(1280px,92vw)]">
       {page === 'client' && (!account || account.role === 'client') && <ClientView account={account} token={token} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
+      {page === 'catalog' && (!account || account.role === 'client') && <CatalogView onQuoteSelect={() => setPage('client')} />}
       {page === 'faq' && (!account || account.role === 'client') && <FaqView />}
       {page === 'my-appointments' && account?.role === 'client' && <MyAppointments token={token} refreshKey={claimStatus} />}
       {page === 'staff' && account?.role === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
