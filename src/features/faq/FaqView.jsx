@@ -9,7 +9,7 @@ const FAQ_ITEMS = [
     id: 'cotizacion',
     question: '¿El precio que aparece en el sistema es definitivo o referencial?',
     answer:
-      'La cotización inicial es orientativa según el modelo y el tipo de falla. El costo final se confirma tras la revisión física en el taller.',
+      'La cotización inicial es orientativa según el modelo y el tipo de falla. El costo final se confirma tras el diagnóstico físico en el taller.',
   },
   {
     id: 'citas',
@@ -30,10 +30,10 @@ const FAQ_ITEMS = [
       'No. Por seguridad, nunca envíes contraseñas, códigos PIN, patrones de bloqueo ni información personal sensible a través del chat ni de formularios.',
   },
   {
-    id: 'garantia',
-    question: '¿Los servicios y repuestos cuentan con garantía?',
+    id: 'seguimiento',
+    question: '¿Cómo sé cuándo mi equipo ya fue revisado o reparado?',
     answer:
-      'Sí, las reparaciones realizadas en el taller cuentan con garantía y registro de cierre técnico en el sistema una vez finalizado el servicio.',
+      'Cada solicitud cuenta con un código de seguimiento y estados de atención que el técnico actualiza en el sistema conforme avanza la revisión y el cierre del servicio.',
   },
 ]
 
@@ -84,7 +84,7 @@ export default function FaqView() {
         <PageHeading
           eyebrow="AYUDA AL CLIENTE"
           title="Preguntas frecuentes"
-          description="Resuelve dudas comunes sobre cotizaciones, citas, horarios y servicios registrados en el taller."
+          description="Indicadores actualizados desde la base de datos del taller y guía rápida sobre cotizaciones, citas y seguimiento."
           icon="?"
         />
       </div>
@@ -95,7 +95,7 @@ export default function FaqView() {
         <Loading />
       ) : (
         <>
-          {/* Resumen conectado a la base de datos */}
+          {/* Contadores conectados en vivo a la base de datos */}
           <section className="card flex flex-col gap-4" style={{ padding: '22px 24px' }}>
             <div className="grid grid-cols-1 gap-4 min-[768px]:grid-cols-3">
               <div className="rounded-xl border border-white/10 bg-white/[0.02]" style={{ padding: '14px 18px' }}>
@@ -118,14 +118,14 @@ export default function FaqView() {
                 type="text"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="Ej.: cita, horario, precio, garantía..."
+                placeholder="Ej.: cita, horario, precio, seguimiento..."
               />
             </label>
           </section>
 
-          {/* Listado de preguntas frecuentes */}
+          {/* Listado informativo de preguntas frecuentes */}
           <section className="card flex flex-col gap-3" style={{ padding: '22px 24px' }}>
-            <span className="eyebrow">CONSULTAS HABITUALES</span>
+            <span className="eyebrow">GUÍA INFORMATIVA</span>
             <h2 className="text-lg font-semibold">Dudas frecuentes del cliente</h2>
 
             {filteredFaqs.length === 0 ? (
