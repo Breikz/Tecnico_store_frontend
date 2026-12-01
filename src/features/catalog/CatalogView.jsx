@@ -4,7 +4,7 @@ import PageHeading from '../../components/common/PageHeading.jsx'
 import Loading from '../../components/common/LoadingState.jsx'
 import Empty from '../../components/common/EmptyState.jsx'
 
-export default function CatalogView({ onQuoteSelect }) {
+export default function CatalogView() {
   const [services, setServices] = useState([])
   const [models, setModels] = useState([])
   const [loading, setLoading] = useState(true)
@@ -222,15 +222,6 @@ export default function CatalogView({ onQuoteSelect }) {
                       : 'Selecciona un modelo específico para visualizar el precio referencial en cada tarjeta.'}
                   </small>
                 </div>
-                {onQuoteSelect && (
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    onClick={() => onQuoteSelect({ device: activeDeviceObj, service: activeServiceObj })}
-                  >
-                    Agendar cita →
-                  </button>
-                )}
               </div>
             )}
           </section>
