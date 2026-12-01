@@ -199,7 +199,7 @@ export default function App() {
     </header>
     <main className="main-content mx-auto flex-1 w-[94vw] min-[621px]:w-[min(1280px,92vw)]">
       {page === 'client' && (!account || account.role === 'client') && <ClientView account={account} token={token} onSignIn={mode => setLoginMode(mode || 'login')} onGuestBooking={handleGuestBooking} onClearClaimStatus={() => setClaimStatus('')} onShowAppointments={() => setPage('my-appointments')} />}
-      {page === 'catalog' && (!account || account.role === 'client') && <CatalogView />}
+      {page === 'catalog' && (!account || account.role === 'client') && <CatalogView onQuoteSelect={() => setPage('client')} />}
       {page === 'my-appointments' && account?.role === 'client' && <MyAppointments token={token} refreshKey={claimStatus} />}
       {page === 'staff' && account?.role === 'staff' && <TechnicianView account={account} accountToken={token} onAccountLogout={signOut} />}
       {page === 'admin' && account?.role === 'admin' && <AdminView account={account} accountToken={token} onAccountLogout={signOut} onUserChanged={handleUserChanged} />}
