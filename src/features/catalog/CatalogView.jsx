@@ -15,9 +15,6 @@ export default function CatalogView() {
   const [selectedService, setSelectedService] = useState('all')
   const [searchTerm, setSearchTerm] = useState('')
 
-  const [servicePrices, setServicePrices] = useState({})
-  const [loadingPrices, setLoadingPrices] = useState(false)
-
   useEffect(() => {
     let active = true
     setLoading(true)
@@ -43,40 +40,7 @@ export default function CatalogView() {
     return models.find(item => item.brand === b && item.model === m) || null
   }, [models, selectedModel])
 
-  useEffect(() => {
-    if (!activeDeviceObj || services.length === 0) {
-      setServicePrices({})
-      setLoadingPrices(false)
-      return
-    }
-
-    let active = true
-    setLoadingPrices(true)
-
-    Promise.all(
-      services.map(async service => {
-        try {
-          const res = await api('/api/chat', {
-            method: 'POST',
-            body: JSON.stringify({
-              brand: activeDeviceObj.brand,
-              model: activeDeviceObj.model,
-              messages: [{ role: 'user', content: `${service.name} para ${activeDeviceObj.brand} ${activeDeviceObj.model}` }],
-            }),
-          })
-          return [service.code, res?.min_price != null ? Number(res.min_price) : null]
-        } catch {
-          return [service.code, null]
-        }
-      })
-    ).then(entries => {
-      if (!active) return
-      setServicePrices(Object.fromEntries(entries))
-      setLoadingPrices(false)
-    })
-
-    return () => { active = false }
-  }, [activeDeviceObj, services])
+  const servicePrices = activeDeviceObj?.prices ?? {}
 
   const brands = useMemo(() => {
     const unique = Array.from(new Set(models.map(m => m.brand).filter(Boolean)))
@@ -107,7 +71,7 @@ export default function CatalogView() {
       .filter(s => {
         const q = searchTerm.trim().toLocaleLowerCase('es')
         if (!q) return true
-        return `${s.name} ${s.description || ''}`.toLocaleLowerCase('es').includes(q)
+        return `${s.name} ${s.notes || ''}`.toLocaleLowerCase('es').includes(q)
       })
   }, [services, selectedService, searchTerm])
 
@@ -269,7 +233,7 @@ export default function CatalogView() {
                           </div>
                           <h3 className="text-base font-semibold">{service.name}</h3>
                           <p className="text-sm opacity-75">
-                            {service.description || 'Diagnóstico técnico especializado y repuestos con garantía del taller.'}
+                            {service.notes || 'Consulta al taller para conocer los detalles del servicio.'}
                           </p>
                         </div>
 
@@ -288,13 +252,11 @@ export default function CatalogView() {
                           <div className="text-right">
                             {!activeDeviceObj ? (
                               <span className="text-xs opacity-65">Elige un modelo</span>
-                            ) : loadingPrices ? (
-                              <span className="text-xs opacity-65">Consultando…</span>
                             ) : priceAmount != null ? (
                               <div className="flex flex-col items-end">
                                 <span className="text-[10px] uppercase tracking-wider opacity-60">Precio ref.</span>
                                 <strong className="text-base font-bold text-sky-300">
-                                  S/ {priceAmount.toFixed(2)}
+                                  S/ {Number(priceAmount).toFixed(2)}
                                 </strong>
                               </div>
                             ) : (
